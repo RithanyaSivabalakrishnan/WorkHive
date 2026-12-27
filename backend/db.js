@@ -18,6 +18,9 @@ const pool = mysql.createPool({
   queueLimit:        0,       // Unlimited queue (0 = no limit)
   timezone:          '+05:30', // IST — matches your system timezone
   charset:           'utf8mb4',
+  // MySQL 8 sends a public key to protect the password at login. Accept it without
+  // TLS only from this computer; a remote database must use an encrypted connection.
+  allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost'),
   multipleStatements: false,  // Security: prevent SQL injection via multiple statements
 });
 

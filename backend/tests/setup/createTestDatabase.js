@@ -31,6 +31,7 @@ module.exports = async () => {
     user: process.env.DB_USER || 'root',
     password: process.env.DB_PASSWORD || '',
     charset: 'utf8mb4',
+    allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost'), // same rule as db.js
     multipleStatements: true,
   });
   try {
