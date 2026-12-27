@@ -223,7 +223,7 @@ res.status(500).json({ success: false, error: 'Failed to submit query.' });
 }
 });
 
-// GET /api/employee/chat — load last 50 messages for team
+// GET /api/employee/chat — load the newest 50 messages for the team
 router.get('/chat', async (req, res) => {
 try {
 const [[membership]] = await db.query(
@@ -245,12 +245,14 @@ WHERE m.team_id = ?
 AND m.message_id NOT IN (
 SELECT message_id FROM team_message_deletions WHERE user_id = ?
 )
-ORDER BY m.created_at ASC
+ORDER BY m.message_id DESC
 LIMIT 50`,
 [membership.team_id, req.user.user_id]
 );
 
-const finalMessages = messages.map(msg => {
+// The query picks the newest first; reverse them so the chat reads top to bottom.
+// Sorted by message_id because messages sent in the same second share a created_at.
+const finalMessages = messages.reverse().map(msg => {
 if (msg.is_deleted) { msg.message = null; }
 return msg;
 });
