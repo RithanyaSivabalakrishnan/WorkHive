@@ -8,6 +8,7 @@ const db = require('../db');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const { PRIORITIES, STATUSES, PROGRESS_SQL, isRealDate, isAfterProjectEnd } = require('../services/projects');
+const { teamInTenant, userInTenant } = require('../services/ownership');
 
 // ── GET /api/admin/projects ──────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -66,7 +67,9 @@ try {
   const [[out]] = await db.query('SELECT @pid AS project_id, @err AS error');
 
   if (out.error) {
-    const statusCode = out.error.includes('limit') ? 403 : 409;
+    let statusCode = 409;
+    if (out.error.includes('limit')) statusCode = 403;
+    if (out.error === 'Team not found.') statusCode = 400;
     return res.status(statusCode).json({ success: false, error: out.error });
   }
 
@@ -99,11 +102,7 @@ router.put('/projects/:id', async (req, res) => {
     if (!current) return reject(404, 'Project not found.');
 
     if (teamId) {
-      const [[team]] = await db.query(
-        'SELECT team_id FROM teams WHERE team_id=? AND tenant_id=?',
-        [teamId, req.user.tenant_id]
-      );
-      if (!team) return reject(400, 'Team not found.');
+      if (!(await teamInTenant(teamId, req.user.tenant_id))) return reject(400, 'Team not found.');
 
       // A team may take only one open project. Check this when the edit gives the
       // team new work (team changed, or project reopened), not on a simple rename.
@@ -138,10 +137,13 @@ router.put('/projects/:id', async (req, res) => {
 // ── DELETE /api/admin/projects/:id ──────────────────────────────────────────
 router.delete('/projects/:id', async (req, res) => {
 try {
-await db.query(
+const [result] = await db.query(
 'DELETE FROM projects WHERE project_id=? AND tenant_id=?',
 [req.params.id, req.user.tenant_id]
 );
+if (result.affectedRows === 0) {
+return res.status(404).json({ success: false, error: 'Project not found.' });
+}
 res.json({ success: true, message: 'Project deleted.' });
 } catch (err) {
 console.error(err);
@@ -299,6 +301,10 @@ return res.status(400).json({ success: false, error: 'team_name and manager_id a
 }
 
 try {
+if (!(await userInTenant(manager_id, req.user.tenant_id, 'manager'))) {
+return res.status(400).json({ success: false, error: 'Manager not found.' });
+}
+
 const [existing] = await db.query(
 'SELECT team_id FROM teams WHERE tenant_id = ? AND manager_id = ?',
 [req.user.tenant_id, parseInt(manager_id)]
@@ -344,6 +350,13 @@ router.post('/teams/:id/members', async (req, res) => {
 const { user_id } = req.body;
 if (!user_id) return res.status(400).json({ success: false, error: 'user_id is required.' });
 try {
+if (!(await teamInTenant(req.params.id, req.user.tenant_id))) {
+return res.status(404).json({ success: false, error: 'Team not found.' });
+}
+if (!(await userInTenant(user_id, req.user.tenant_id))) {
+return res.status(400).json({ success: false, error: 'User not found.' });
+}
+
 await db.query(
 'INSERT IGNORE INTO team_members (team_id, employee_id) VALUES (?, ?)',
 [req.params.id, user_id]
@@ -358,10 +371,15 @@ res.status(500).json({ success: false, error: 'Failed to add member.' });
 // ── DELETE /api/admin/teams/:id/members/:userId ───────────────────────────────
 router.delete('/teams/:id/members/:userId', async (req, res) => {
 try {
-await db.query(
-'DELETE FROM team_members WHERE team_id=? AND employee_id=?',
-[req.params.id, req.params.userId]
+const [result] = await db.query(
+`DELETE tm FROM team_members tm
+JOIN teams t ON tm.team_id = t.team_id
+WHERE tm.team_id=? AND tm.employee_id=? AND t.tenant_id=?`,
+[req.params.id, req.params.userId, req.user.tenant_id]
 );
+if (result.affectedRows === 0) {
+return res.status(404).json({ success: false, error: 'Team member not found.' });
+}
 res.json({ success: true, message: 'Member removed.' });
 } catch (err) {
 console.error(err);
@@ -378,14 +396,15 @@ if (!project_id || !name) {
 }
 
 try {
-  if (await isAfterProjectEnd(deadline, project_id)) {
+  if (await isAfterProjectEnd(deadline, project_id, req.user.tenant_id)) {
     return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
   }
 
   await db.query('SET @tid=0, @err=""');
   await db.query(
-    `CALL sp_create_task(?, ?, ?, ?, ?, ?, ?, @tid, @err)`,
+    `CALL sp_create_task(?, ?, ?, ?, ?, ?, ?, ?, @tid, @err)`,
     [
+      req.user.tenant_id,
       project_id,
       req.user.user_id,
       assigned_to || null,

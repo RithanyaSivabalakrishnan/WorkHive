@@ -235,11 +235,11 @@ const [messages] = await db.query(
 `SELECT m.message_id, m.message, m.created_at, m.is_deleted,
 CONCAT(u.first_name,' ',u.last_name) AS sender_name,
 m.sender_id, m.reply_to_id,
-r.message AS reply_to_message,
+IF(r.is_deleted, NULL, r.message) AS reply_to_message,
 CONCAT(ru.first_name,' ',ru.last_name) AS reply_to_name
 FROM team_messages m
 JOIN users u ON m.sender_id = u.user_id
-LEFT JOIN team_messages r ON m.reply_to_id = r.message_id
+LEFT JOIN team_messages r ON m.reply_to_id = r.message_id AND r.team_id = m.team_id
 LEFT JOIN users ru ON r.sender_id = ru.user_id
 WHERE m.team_id = ? 
 AND m.message_id NOT IN (
@@ -281,6 +281,14 @@ const [[membership]] = await db.query(
 );
 if (!membership) return res.status(403).json({ success: false, error: 'Not in a team.' });
 
+if (reply_to_id) {
+const [[original]] = await db.query(
+'SELECT message_id FROM team_messages WHERE message_id=? AND team_id=?',
+[reply_to_id, membership.team_id]
+);
+if (!original) return res.status(400).json({ success: false, error: 'Message not found.' });
+}
+
 const [result] = await db.query(
 'INSERT INTO team_messages (team_id, sender_id, reply_to_id, message) VALUES (?, ?, ?, ?)',
 [membership.team_id, req.user.user_id, reply_to_id || null, message.trim()]
@@ -290,11 +298,11 @@ const [[newMsg]] = await db.query(
 `SELECT m.message_id, m.message, m.created_at, m.is_deleted,
 CONCAT(u.first_name,' ',u.last_name) AS sender_name,
 m.sender_id, m.reply_to_id,
-r.message AS reply_to_message,
+IF(r.is_deleted, NULL, r.message) AS reply_to_message,
 CONCAT(ru.first_name,' ',ru.last_name) AS reply_to_name
 FROM team_messages m
 JOIN users u ON m.sender_id = u.user_id
-LEFT JOIN team_messages r ON m.reply_to_id = r.message_id
+LEFT JOIN team_messages r ON m.reply_to_id = r.message_id AND r.team_id = m.team_id
 LEFT JOIN users ru ON r.sender_id = ru.user_id
 WHERE m.message_id = ?`,
 [result.insertId]

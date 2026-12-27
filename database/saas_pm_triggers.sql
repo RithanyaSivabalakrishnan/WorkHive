@@ -191,8 +191,13 @@ BEGIN
       END IF;
     END IF;
 
-    -- 2. Team conflict check
+    -- 2. The team must belong to the same company and be free
     IF p_team_id IS NOT NULL THEN
+      IF NOT EXISTS (SELECT 1 FROM teams WHERE team_id = p_team_id AND tenant_id = p_tenant_id) THEN
+        SET p_error = 'Team not found.';
+        LEAVE main_block;
+      END IF;
+
       SELECT project_id INTO v_existing_id
       FROM projects
       WHERE team_id = p_team_id
@@ -236,6 +241,7 @@ END$$
 -- STORED PROCEDURE 2: sp_create_task
 -- ============================================================
 CREATE PROCEDURE sp_create_task(
+  IN  p_tenant_id     INT,
   IN  p_project_id    INT,
   IN  p_assigned_by   INT,
   IN  p_assigned_to   INT,
@@ -247,32 +253,22 @@ CREATE PROCEDURE sp_create_task(
   OUT p_error         VARCHAR(255)
 )
 BEGIN
-  DECLARE v_tenant_id   INT DEFAULT NULL;
-  DECLARE v_user_exists INT DEFAULT 0;
-
   SET p_task_id = 0;
   SET p_error = '';
 
   main_block: BEGIN
 
-    -- 1. Verify project exists and get tenant
-    SELECT tenant_id INTO v_tenant_id
-    FROM projects WHERE project_id = p_project_id LIMIT 1;
-
-    IF v_tenant_id IS NULL THEN
+    -- 1. The project must belong to the caller's company
+    IF NOT EXISTS (SELECT 1 FROM projects WHERE project_id = p_project_id AND tenant_id = p_tenant_id) THEN
       SET p_error = 'Project not found.';
       LEAVE main_block;
     END IF;
 
-    -- 2. Validate assignee belongs to same tenant
-    IF p_assigned_to IS NOT NULL THEN
-      SELECT COUNT(*) INTO v_user_exists
-      FROM users WHERE user_id = p_assigned_to AND tenant_id = v_tenant_id;
-
-      IF v_user_exists = 0 THEN
-        SET p_error = 'Assigned user does not belong to this tenant.';
-        LEAVE main_block;
-      END IF;
+    -- 2. So must the person the task is assigned to
+    IF p_assigned_to IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM users WHERE user_id = p_assigned_to AND tenant_id = p_tenant_id) THEN
+      SET p_error = 'Assigned user not found.';
+      LEAVE main_block;
     END IF;
 
     -- 3. Insert task (trg_after_task_insert fires automatically)

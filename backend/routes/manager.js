@@ -6,6 +6,7 @@ const express = require('express');
 const db = require('../db');
 const router = express.Router();
 const { PROGRESS_SQL, isAfterProjectEnd } = require('../services/projects');
+const { projectInTenant } = require('../services/ownership');
 
 // ── GET /api/manager/projects ────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -94,7 +95,10 @@ router.post('/tasks', async (req, res) => {
     return res.status(400).json({ success: false, error: 'project_id and title are required.' });
   }
   try {
-    if (await isAfterProjectEnd(due_date, project_id)) {
+    if (!(await projectInTenant(project_id, req.user.tenant_id))) {
+      return res.status(400).json({ success: false, error: 'Project not found.' });
+    }
+    if (await isAfterProjectEnd(due_date, project_id, req.user.tenant_id)) {
       return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
     }
 
@@ -125,11 +129,15 @@ router.put('/tasks/:id/assign', async (req, res) => {
       return res.status(403).json({ success: false, error: 'Tasks can only be assigned to employees.' });
     }
 
-    await db.query(
+    const [result] = await db.query(
       `UPDATE tasks SET assigned_to=?
        WHERE task_id=? AND assigned_by=?`,
       [user_id, req.params.id, req.user.user_id]
     );
+    // Stop here for a task that is not ours, or the notification below would reveal its name.
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, error: 'Task not found.' });
+    }
 
     // Notification for Employee
     const [[task]] = await db.query('SELECT name FROM tasks WHERE task_id = ?', [req.params.id]);
@@ -154,8 +162,12 @@ router.put('/tasks/:id/assign', async (req, res) => {
 router.put('/tasks/:id', async (req, res) => {
   const { title, description, priority, due_date, status } = req.body;
   try {
-    const [[task]] = await db.query('SELECT project_id FROM tasks WHERE task_id = ?', [req.params.id]);
-    if (task && await isAfterProjectEnd(due_date, task.project_id)) {
+    const [[task]] = await db.query(
+      'SELECT project_id FROM tasks WHERE task_id = ? AND assigned_by = ?',
+      [req.params.id, req.user.user_id]
+    );
+    if (!task) return res.status(404).json({ success: false, error: 'Task not found.' });
+    if (await isAfterProjectEnd(due_date, task.project_id, req.user.tenant_id)) {
       return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
     }
 
@@ -174,10 +186,13 @@ router.put('/tasks/:id', async (req, res) => {
 // ── DELETE /api/manager/tasks/:id ────────────────────────────────────────────
 router.delete('/tasks/:id', async (req, res) => {
   try {
-    await db.query(
+    const [result] = await db.query(
       'DELETE FROM tasks WHERE task_id=? AND assigned_by=?',
       [req.params.id, req.user.user_id]
     );
+    if (result.affectedRows === 0) {
+      return res.status(404).json({ success: false, error: 'Task not found.' });
+    }
     res.json({ success: true, message: 'Task deleted.' });
   } catch (err) {
     console.error(err);

@@ -25,9 +25,12 @@ function isRealDate(value) {
 
 // True when a task date falls after its project's estimated end date.
 // Both are YYYY-MM-DD text, which sorts in date order.
-async function isAfterProjectEnd(date, projectId) {
+// Another company's project counts as not found, so its dates are never revealed.
+async function isAfterProjectEnd(date, projectId, tenantId) {
   if (!date) return false;
-  const [[project]] = await db.query('SELECT est_end_date FROM projects WHERE project_id = ?', [projectId]);
+  const [[project]] = await db.query(
+    'SELECT est_end_date FROM projects WHERE project_id = ? AND tenant_id = ?', [projectId, tenantId]
+  );
   return Boolean(project?.est_end_date) && String(date).slice(0, 10) > project.est_end_date;
 }
 
