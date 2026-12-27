@@ -141,6 +141,16 @@
     .chart-card{background:var(--surf);border:1px solid var(--bdr);border-radius:var(--r-xl);padding:var(--sp6)}
     .chart-title{font-size:var(--text-sm);font-weight:700;margin-bottom:var(--sp5);color:var(--txt)}
 
+    /* ── Login ── */
+    .login-card{max-width:380px;margin:var(--sp12) auto;background:var(--surf);border:1px solid var(--bdr);border-radius:var(--r-xl);padding:var(--sp8);display:flex;flex-direction:column;gap:var(--sp4)}
+    .login-card h1{font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}
+    .login-card label{display:flex;flex-direction:column;gap:var(--sp2);font-size:var(--text-xs);font-weight:600;color:var(--txtm)}
+    .login-card input{padding:var(--sp3);border:1px solid var(--bdr);border-radius:var(--r-md);background:var(--surf2);color:var(--txt);font-size:var(--text-sm)}
+    .login-card button{padding:var(--sp3);border-radius:var(--r-md);background:var(--pr);color:var(--txti,#fff);font-weight:600;font-size:var(--text-sm)}
+    .login-card button:disabled{opacity:.6}
+    .login-error{color:var(--err,#a12c7b);font-size:var(--text-sm)}
+    [x-cloak]{display:none !important}
+
     @media(max-width:640px){.org-stats{grid-template-columns:repeat(2,1fr)}.chart-row{grid-template-columns:1fr}}
   </style>
 </head>
@@ -159,8 +169,11 @@
     <span class="owner-badge">Owner Portal</span>
   </div>
   <div style="display:flex;align-items:center;gap:var(--sp3)">
-    <span style="font-size:var(--text-xs);color:var(--txtm)" x-text="'Last updated: ' + lastUpdated"></span>
-    <button class="icon-btn" @click="loadData()" aria-label="Refresh">
+    <span x-show="token" x-cloak style="font-size:var(--text-xs);color:var(--txtm)" x-text="'Last updated: ' + lastUpdated"></span>
+    <button x-show="token" x-cloak class="icon-btn" @click="logout()" aria-label="Sign out">
+      <i data-lucide="log-out" style="width:16px;height:16px"></i>
+    </button>
+    <button x-show="token" x-cloak class="icon-btn" @click="loadData()" aria-label="Refresh">
       <i data-lucide="refresh-cw" style="width:16px;height:16px"></i>
     </button>
     <button class="icon-btn" data-theme-toggle aria-label="Toggle theme">
@@ -173,10 +186,19 @@
 <main>
   <div class="container">
 
-    <!-- Loading -->
-    <div x-show="loading" class="spinner"></div>
+    <!-- Login -->
+    <form x-show="!token" x-cloak class="login-card" @submit.prevent="login()">
+      <h1>Owner sign in</h1>
+      <label>Email <input type="email" x-model="loginForm.email" autocomplete="username" required></label>
+      <label>Password <input type="password" x-model="loginForm.password" autocomplete="current-password" required></label>
+      <div class="login-error" role="alert" x-show="loginError" x-text="loginError"></div>
+      <button type="submit" :disabled="signingIn" x-text="signingIn ? 'Signing in…' : 'Sign in'"></button>
+    </form>
 
-    <template x-if="!loading">
+    <!-- Loading -->
+    <div x-show="token && loading" x-cloak class="spinner"></div>
+
+    <template x-if="token && !loading">
       <div>
         <!-- ── GLOBAL STATS ── -->
         <div class="stats-bar">
@@ -349,7 +371,12 @@ const API = 'http://localhost:3000';
 
 function ownerApp() {
   return {
-    loading: true,
+    // sessionStorage: the token is gone once this tab is closed
+    token: sessionStorage.getItem('ownerToken'),
+    loginForm: { email: '', password: '' },
+    loginError: '',
+    signingIn: false,
+    loading: false,
     orgs: [],
     allMembers: [],
     allProjects: [],
@@ -382,10 +409,45 @@ function ownerApp() {
       this.$nextTick(() => lucide.createIcons());
     },
 
+    async login() {
+      this.loginError = '';
+      this.signingIn = true;
+      try {
+        const res = await fetch(`${API}/api/owner/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(this.loginForm)
+        });
+        const data = await res.json();
+        if (!data.success) { this.loginError = data.error; return; }
+        this.token = data.data.token;
+        sessionStorage.setItem('ownerToken', this.token);
+        await this.loadData();
+      } catch (err) {
+        this.loginError = 'Cannot reach the server.';
+      } finally {
+        this.loginForm.password = '';
+        this.signingIn = false;
+      }
+    },
+
+    logout(message = '') {
+      sessionStorage.removeItem('ownerToken');
+      this.token = null;
+      this.orgs = []; this.allMembers = []; this.allProjects = [];
+      this.loginError = message;
+    },
+
     async loadData() {
       this.loading = true;
       try {
-        const res  = await fetch(`${API}/api/owner/organisations`);
+        const res  = await fetch(`${API}/api/owner/organisations`, {
+          headers: { Authorization: `Bearer ${this.token}` }
+        });
+        if (res.status === 401 || res.status === 403) {
+          this.logout('Your session has ended. Please sign in again.');
+          return;
+        }
         const data = await res.json();
         if (data.success) {
           this.orgs        = data.data.orgs;
@@ -439,7 +501,7 @@ function ownerApp() {
     },
 
     async init() {
-      await this.loadData();
+      if (this.token) await this.loadData();
     }
   };
 }

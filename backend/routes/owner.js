@@ -1,12 +1,43 @@
 // backend/routes/owner.js
-// Super-owner route — no tenant scoping, sees ALL organisations
+// Owner of the WorkHive platform — sees ALL companies, so it needs its own login.
+// The owner belongs to no company: the account is in .env, not in the users table.
 const express = require('express');
+const bcrypt  = require('bcryptjs');
+const jwt     = require('jsonwebtoken');
 const db      = require('../db');
+const auth    = require('../middleware/auth');
+const rbac    = require('../middleware/rbac');
 const router  = express.Router();
 const { PROGRESS_SQL } = require('../services/projects');
 
-// GET /api/owner/organisations — all orgs with full details
-// GET /api/owner/organisations
+// POST /api/owner/login — the only owner route open without a token
+router.post('/login', async (req, res) => {
+  const { OWNER_EMAIL, OWNER_PASSWORD_HASH } = process.env;
+  if (!OWNER_EMAIL || !OWNER_PASSWORD_HASH) {
+    return res.status(503).json({ success: false, error: 'The owner account is not set up.' });
+  }
+
+  const text = (value) => (typeof value === 'string' ? value : '');
+  const email = text(req.body?.email).trim().toLowerCase();
+  try {
+    // Always check the password, so a wrong email does not answer faster than a wrong password.
+    const passwordMatches = await bcrypt.compare(text(req.body?.password), OWNER_PASSWORD_HASH);
+    if (email !== OWNER_EMAIL.trim().toLowerCase() || !passwordMatches) {
+      return res.status(401).json({ success: false, error: 'Invalid email or password.' });
+    }
+
+    const token = jwt.sign({ role: 'owner' }, process.env.JWT_SECRET, { expiresIn: '1h' });
+    res.json({ success: true, data: { token } });
+  } catch (err) {
+    console.error('Owner login error:', err);
+    res.status(500).json({ success: false, error: 'Login failed.' });
+  }
+});
+
+// Every route below this line needs an owner token.
+router.use(auth, rbac('owner'));
+
+// GET /api/owner/organisations — all companies with their members and projects
 router.get('/organisations', async (req, res) => {
   try {
     const [orgs] = await db.query(

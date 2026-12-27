@@ -3,7 +3,8 @@
 // Usage in routes: router.get('/path', auth, rbac('admin'), handler)
 //                  router.get('/path', auth, rbac('admin','manager'), handler)
 //
-// Roles in system: 'admin' | 'manager' | 'employee'
+// Roles in system: 'admin' | 'manager' | 'employee' (company users)
+//                  'owner' (runs the platform, belongs to no company)
 
 const rbac = (...allowedRoles) => {
   return (req, res, next) => {

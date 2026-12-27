@@ -5,6 +5,7 @@
   "main": "db.js",
   "scripts": {
     "test": "jest --runInBand",
+    "owner:hash": "node scripts/hash-password.js",
     "start": "node server.js"
   },
   "keywords": [],

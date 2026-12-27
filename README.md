@@ -320,6 +320,8 @@ The first registered account automatically becomes **Admin**.
 | `DB_PASSWORD` | MySQL password | — | ✅ |
 | `DB_NAME` | Database name | `saas_pm` | ✅ |
 | `JWT_SECRET` | JWT signing key (32+ chars) | — | ✅ |
+| `OWNER_EMAIL` | Platform owner's login email for `owner.html` | — | Only for the owner page |
+| `OWNER_PASSWORD_HASH` | Owner's hashed password, from `npm run owner:hash` | — | Only for the owner page |
 | `CORS_ORIGIN` | Allowed frontend URL | `http://localhost:5500` | |
 
 ---

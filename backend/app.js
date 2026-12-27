@@ -23,7 +23,7 @@ const employeeRoutes = require('./routes/employee');
 const profileRoutes = require('./routes/profile');
 const subscriptionRoutes = require('./routes/subscription');
 const notificationRoutes = require('./routes/notifications');
-const db = require('./db');
+const ownerRoutes = require('./routes/owner');
 
 // ── Create Express App ────────────────────────────
 const app = express();
@@ -59,10 +59,11 @@ app.use((req, res, next) => {
   next();
 });
 
-app.use('/api/profile', profileRoutes);
-
-app.use('/api/subscription', subscriptionRoutes);
-app.use('/api/notifications', notificationRoutes);
+// ── Protected: anyone who belongs to a company (not the platform owner) ──
+const companyUser = [auth, rbac('admin', 'manager', 'employee')];
+app.use('/api/profile', companyUser, profileRoutes);
+app.use('/api/subscription', companyUser, subscriptionRoutes);
+app.use('/api/notifications', companyUser, notificationRoutes);
 
 // ════════════════════════════════════════════════
 //  ROUTES
@@ -97,76 +98,13 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-const ownerRoutes = require('./routes/owner');
-// Add after existing routes (no auth for simplicity — add a secret key in production)
+// ── Protected: Platform owner only ───────────────
+// routes/owner.js checks the token itself, because its login route must stay open.
 app.use('/api/owner', ownerRoutes);
 
 // ════════════════════════════════════════════════
 //  ERROR HANDLING
 // ════════════════════════════════════════════════
-
-// ── Temp: Manual billing trigger ─────────────────
-app.get('/api/owner/run-billing', async (req, res) => {
-  console.log('⏰ Running monthly billing job...');
-  try {
-    const period = new Date().toISOString().slice(0, 7); // "2026-04"
-    const [tenants] = await db.query(`SELECT tenant_id, plan FROM tenants`);
-
-    const PLAN_CHARGES = { free: 0, pro: 999, ultra: 2499, enterprise: 4999 };
-    const TASK_RATE = 0.5;   // ₹0.50 per task
-    const USER_RATE = 10;    // ₹10 per active user
-
-    for (const tenant of tenants) {
-      // Skip if already billed for this period
-      const [[existing]] = await db.query(
-        `SELECT id FROM billing_summary WHERE tenant_id = ? AND billing_period = ?`,
-        [tenant.tenant_id, period]
-      );
-      if (existing) continue;
-
-      const base_charge = PLAN_CHARGES[tenant.plan] ?? 0;
-
-      // Get latest metrics for this tenant
-      const [[metrics]] = await db.query(
-        `SELECT 
-          COALESCE(total_tasks, 0)  AS total_tasks,
-          COALESCE(active_users, 0) AS active_users
-         FROM tenant_metrics
-         WHERE tenant_id = ?
-         ORDER BY created_at DESC LIMIT 1`,
-        [tenant.tenant_id]
-      );
-
-      const total_tasks = parseInt(metrics?.total_tasks) || 0;
-      const active_users = parseInt(metrics?.active_users) || 0;
-      const usage_charge = (total_tasks * TASK_RATE) + (active_users * USER_RATE);
-      const total_due = base_charge + usage_charge;
-
-      await db.query(
-        `INSERT INTO billing_summary
-          (tenant_id, billing_period, base_charge, usage_charge, storage_gb, api_calls_used, total_due, status)
-         VALUES (?, ?, ?, ?, ?, ?, ?, 'pending')`,
-        [
-          tenant.tenant_id,
-          period,
-          base_charge.toFixed(2),
-          usage_charge.toFixed(2),
-          0,
-          total_tasks,
-          total_due.toFixed(2),
-          'pending'
-        ]
-      );
-
-      console.log(`  ✅ Tenant ${tenant.tenant_id} — ₹${total_due.toFixed(2)}`);
-    }
-
-    res.json({ success: true, message: `✅ Monthly billing complete for ${tenants.length} tenants — ${period}` });
-  } catch (err) {
-    console.error('❌ Billing endpoint error:', err);
-    res.status(500).json({ success: false, error: err.message });
-  }
-});
 
 // 404 — Route not found
 app.use((req, res) => {
