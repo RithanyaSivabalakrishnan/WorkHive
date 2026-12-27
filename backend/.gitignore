@@ -1,23 +1,20 @@
-.vscode
+# Dependencies (recreated by "npm install")
+node_modules/
+
+# Secrets: never commit real settings, only the template
 .env
+.env.*
+!.env.example
+
+# Local one-off files
 attendance_columns.txt
 migrate.js
 migrate_auth.js
 WorkHive_Project_Abstract.docx
 
-# Dependencies
-node_modules/
-package-lock.json
-
-# Environment variables
-.env
-.env.local
-.env.production
-
 # Logs
 logs/
 *.log
-npm-debug.log*
 
 # Build output
 dist/
@@ -38,11 +35,7 @@ desktop.ini
 *.sqlite
 *.db
 
-# Compiled / cache
-__pycache__/
-*.pyc
+# Cache and temporary files
 .cache/
-
-# Temporary files
 tmp/
 temp/
