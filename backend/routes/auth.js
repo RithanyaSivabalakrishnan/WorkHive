@@ -35,27 +35,58 @@ transporter.verify((error, success) => {
   }
 });
 
+// ─── Sign-up checks ───────────────────────────────────────────────────────────
+// The browser checks these too, but anyone can call the API directly.
+const EMAIL_FORMAT = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const PHONE_FORMAT = /^[+]?[\d\s\-()]{7,15}$/;
+
+// Returns { error } or { values } with the text trimmed and emails in lower case.
+function checkRegistration(body = {}) {
+  const text = (value) => (typeof value === 'string' ? value.trim() : '');
+  const values = {
+    org_name: text(body.org_name),
+    admin_name: text(body.admin_name),
+    admin_email: text(body.admin_email).toLowerCase(),
+    admin_password: typeof body.admin_password === 'string' ? body.admin_password : '',
+    secondary_email: text(body.secondary_email).toLowerCase(),
+    phone: text(body.phone),
+    two_factor_enabled: body.two_factor_enabled === true,
+  };
+
+  if (!values.org_name || !values.admin_name || !values.admin_email || !values.admin_password)
+    return { error: 'All required fields must be filled.' };
+  if (values.org_name.length > 150)
+    return { error: 'Organisation name must be at most 150 characters.' };
+  if (values.admin_name.length > 80)
+    return { error: 'Name must be at most 80 characters.' };
+  if (values.admin_email.length > 150 || !EMAIL_FORMAT.test(values.admin_email))
+    return { error: 'Enter a valid work email.' };
+  if (values.admin_password.length < 8)
+    return { error: 'Password must be at least 8 characters.' };
+  if (values.secondary_email && (values.secondary_email.length > 150 || !EMAIL_FORMAT.test(values.secondary_email)))
+    return { error: 'Enter a valid secondary email.' };
+  if (values.secondary_email === values.admin_email)
+    return { error: 'Secondary email must be different from your work email.' };
+  if (values.phone && !PHONE_FORMAT.test(values.phone))
+    return { error: 'Invalid phone number format.' };
+  if (values.two_factor_enabled && !values.secondary_email)
+    return { error: 'Two-step verification needs a secondary email to send codes to.' };
+
+  return { values };
+}
+
 // ─── POST /api/auth/register ──────────────────────────────────────────────────
-// Body: { org_name, plan, admin_name, admin_email, admin_password }
+// Body: { org_name, admin_name, admin_email, admin_password,
+//         secondary_email, phone, two_factor_enabled }
+// Every company starts on the free plan. Admins change it from the dashboard.
 router.post('/register', async (req, res) => {
+  const { error, values } = checkRegistration(req.body);
+  if (error) return res.status(400).json({ success: false, error });
+
   const {
-    org_name, plan, admin_name, admin_email, admin_password,
+    org_name, admin_name, admin_email, admin_password,
     secondary_email, phone, two_factor_enabled
-  } = req.body;
-
-  if (!org_name || !admin_email || !admin_password || !admin_name) {
-    return res.status(400).json({ success: false, error: 'All required fields must be filled.' });
-  }
-
-  // Validate secondary email ≠ company email
-  if (secondary_email && secondary_email.toLowerCase() === admin_email.toLowerCase()) {
-    return res.status(400).json({ success: false, error: 'Secondary email must be different from your work email.' });
-  }
-
-  // Validate phone format (basic)
-  if (phone && !/^[+]?[\d\s\-()]{7,15}$/.test(phone)) {
-    return res.status(400).json({ success: false, error: 'Invalid phone number format.' });
-  }
+  } = values;
 
   const conn = await db.getConnection();
   try {
@@ -80,11 +111,11 @@ router.post('/register', async (req, res) => {
 
     const [tenantResult] = await conn.query(
       'INSERT INTO tenants (name, plan) VALUES (?, ?)',
-      [org_name, plan || 'free']
+      [org_name, 'free']
     );
     const tenant_id = tenantResult.insertId;
 
-    const nameParts = admin_name.trim().split(' ');
+    const nameParts = admin_name.split(/\s+/);
     const first_name = nameParts[0] || admin_name;
     const last_name = nameParts.slice(1).join(' ') || '';
     const password_hash = await bcrypt.hash(admin_password, 12);
@@ -114,6 +145,11 @@ router.post('/register', async (req, res) => {
     });
   } catch (err) {
     await conn.rollback();
+    // Two sign-ups at the same moment can both pass the check above;
+    // the unique rule on users.email stops the second one here.
+    if (err.code === 'ER_DUP_ENTRY') {
+      return res.status(409).json({ success: false, error: 'Email already registered.' });
+    }
     console.error('Register error:', err);
     res.status(500).json({ success: false, error: 'Registration failed.' });
   } finally {

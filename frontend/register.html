@@ -380,50 +380,6 @@
     }
     .modal > p{font-size:var(--text-sm);color:var(--txtm);margin-bottom:var(--sp6)}
 
-    /* plan grid */
-    .plan-options{display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3);margin-bottom:var(--sp6)}
-    .plan-opt{
-      border:2px solid var(--bdr);border-radius:var(--r-lg);
-      padding:var(--sp4);cursor:pointer;text-align:left;
-      transition:all 220ms var(--ease);
-      transform-style:preserve-3d;
-      position:relative;overflow:hidden;
-    }
-    .plan-opt::before{
-      content:'';position:absolute;inset:0;
-      background:color-mix(in oklch,var(--pri) 5%,transparent);
-      opacity:0;transition:opacity 220ms var(--ease);
-    }
-    .plan-opt:hover{border-color:var(--pri);transform:translateY(-3px);box-shadow:var(--sh-md)}
-    .plan-opt:hover::before,.plan-opt.selected::before{opacity:1}
-    .plan-opt.selected{
-      border-color:var(--pri);
-      background:color-mix(in oklch,var(--pri) 6%,var(--surface));
-      box-shadow:0 0 0 1px var(--pri),var(--sh-md);
-    }
-    .plan-opt .name{font-weight:700;font-size:var(--text-sm);color:var(--txt)}
-    .plan-opt .price{font-size:var(--text-xs);color:var(--txtm);margin-top:var(--sp1)}
-    .plan-selected-indicator{
-      position:absolute;top:var(--sp2);right:var(--sp2);
-      width:18px;height:18px;border-radius:50%;
-      background:var(--pri);display:flex;align-items:center;justify-content:center;
-      opacity:0;transition:opacity 220ms var(--ease);
-    }
-    .plan-opt.selected .plan-selected-indicator{opacity:1}
-
-    /* payment */
-    .payment-screen{
-      display:flex;flex-direction:column;align-items:center;gap:var(--sp4);padding:var(--sp8);
-    }
-    .spinner-lg{
-      width:56px;height:56px;
-      border:4px solid color-mix(in oklch,var(--pri) 20%,transparent);
-      border-top-color:var(--pri);
-      border-radius:50%;animation:spin .9s linear infinite;
-    }
-    .payment-screen h2{font-family:var(--font-display);font-size:var(--text-lg);font-weight:800}
-    .payment-screen p{font-size:var(--text-sm);color:var(--txtm);text-align:center}
-
     /* success */
     .success-screen{
       display:flex;flex-direction:column;align-items:center;
@@ -667,61 +623,11 @@
     </main>
   </div>
 
-  <!-- ── PLAN SELECTOR MODAL ───────────────────────────────────── -->
-  <div class="modal-bg" x-show="showPlanModal" x-cloak>
+  <!-- ── SIGN-UP SUCCESS MODAL ───────────────────────────────────── -->
+  <div class="modal-bg" x-show="showSuccess" x-cloak>
     <div class="modal"
-         @mousemove="cardTilt($event,'planModal')"
-         @mouseleave="cardReset('planModal')" id="planModal">
-
-      <!-- plan chooser -->
-      <template x-if="!showPayment && !showSuccess">
-        <div>
-          <h2>Choose your plan</h2>
-          <p>Select the plan that best fits your team size and needs.</p>
-          <div class="plan-options">
-            <div class="plan-opt" :class="{selected: selectedPlan==='free'}" @click="selectedPlan='free'">
-              <div class="plan-selected-indicator">
-                <svg width="10" height="10" fill="none" stroke="white" stroke-width="2.5"><path d="M1.5 5l2.5 2.5 4.5-4.5"/></svg>
-              </div>
-              <div class="name">Free</div>
-              <div class="price">₹0 forever · 3 users, 5 projects</div>
-            </div>
-            <div class="plan-opt" :class="{selected: selectedPlan==='pro'}" @click="selectedPlan='pro'">
-              <div class="plan-selected-indicator">
-                <svg width="10" height="10" fill="none" stroke="white" stroke-width="2.5"><path d="M1.5 5l2.5 2.5 4.5-4.5"/></svg>
-              </div>
-              <div class="name">Pro</div>
-              <div class="price">₹299/mo · 20 users, 50 projects</div>
-            </div>
-            <div class="plan-opt" :class="{selected: selectedPlan==='ultra'}" @click="selectedPlan='ultra'">
-              <div class="plan-selected-indicator">
-                <svg width="10" height="10" fill="none" stroke="white" stroke-width="2.5"><path d="M1.5 5l2.5 2.5 4.5-4.5"/></svg>
-              </div>
-              <div class="name">Ultra</div>
-              <div class="price">₹999/mo · 100 users, 200 projects</div>
-            </div>
-            <div class="plan-opt" :class="{selected: selectedPlan==='enterprise'}" @click="selectedPlan='enterprise'">
-              <div class="plan-selected-indicator">
-                <svg width="10" height="10" fill="none" stroke="white" stroke-width="2.5"><path d="M1.5 5l2.5 2.5 4.5-4.5"/></svg>
-              </div>
-              <div class="name">Enterprise</div>
-              <div class="price">Custom · Unlimited everything</div>
-            </div>
-          </div>
-          <button class="btn-submit" @click="confirmPlan">
-            <span x-text="selectedPlan === 'free' ? 'Continue with Free plan' : 'Proceed to payment'"></span>
-          </button>
-        </div>
-      </template>
-
-      <!-- payment spinner -->
-      <template x-if="showPayment && !showSuccess">
-        <div class="payment-screen">
-          <div class="spinner-lg"></div>
-          <h2>Processing payment…</h2>
-          <p>Activating your <strong x-text="selectedPlan"></strong> plan.<br>This may take a few seconds.</p>
-        </div>
-      </template>
+         @mousemove="cardTilt($event,'successModal')"
+         @mouseleave="cardReset('successModal')" id="successModal">
 
       <!-- success -->
       <template x-if="showSuccess">
@@ -730,7 +636,7 @@
             <svg width="28" height="28" fill="none" stroke="white" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
           </div>
           <h2>Account created!</h2>
-          <p>Your <strong x-text="selectedPlan"></strong> plan is active. Redirecting to login…</p>
+          <p>You are on the <strong>Free</strong> plan. You can change it later from your dashboard. Redirecting to login…</p>
         </div>
       </template>
 
@@ -747,8 +653,7 @@
           twofactorenabled: false,
         },
         errors:{}, apiError:'', loading:false,
-        showPlanModal:false, showPayment:false, showSuccess:false,
-        selectedPlan:'free',
+        showSuccess:false,
 
         validate() {
           this.errors = {};
@@ -783,39 +688,24 @@
               method: 'POST',
               headers: {'Content-Type':'application/json'},
               body: JSON.stringify({
-                orgname: this.form.orgname,
-                adminname: this.form.firstname + ' ' + this.form.lastname,
-                adminemail: this.form.email,
-                adminpassword: this.form.password,
-                secondaryemail: this.form.secondaryemail,
+                org_name: this.form.orgname,
+                admin_name: this.form.firstname + ' ' + this.form.lastname,
+                admin_email: this.form.email,
+                admin_password: this.form.password,
+                secondary_email: this.form.secondaryemail,
                 phone: this.form.phone,
-                twofactorenabled: this.form.twofactorenabled,
-                plan: 'free',
+                two_factor_enabled: this.form.twofactorenabled,
               }),
             });
             const data = await res.json();
             if (!res.ok) throw new Error(data.error || 'Registration failed');
-            const urlPlan = new URLSearchParams(location.search).get('plan');
-            if (urlPlan) this.selectedPlan = urlPlan;
-            this.showPlanModal = true;
+            this.showSuccess = true;
+            setTimeout(() => location.href = 'login.html', 2500);
           } catch(err) {
             this.apiError = err.message;
           } finally {
             this.loading = false;
           }
-        },
-
-        async confirmPlan() {
-          if (this.selectedPlan === 'free') {
-            this.showSuccess = true;
-            setTimeout(() => location.href = 'login.html', 2000);
-            return;
-          }
-          this.showPayment = true;
-          await new Promise(r => setTimeout(r, 5000));
-          this.showPayment = false;
-          this.showSuccess = true;
-          setTimeout(() => location.href = 'login.html', 2500);
         },
 
         /* 3D tilt */
