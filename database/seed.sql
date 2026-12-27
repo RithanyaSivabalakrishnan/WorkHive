@@ -36,10 +36,11 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ══════════════════════════════════════════
 --  1. TENANTS (3 organisations)
 -- ══════════════════════════════════════════
-INSERT INTO tenants (tenant_id, name, plan, is_active) VALUES
-(1, 'TechCorp India Pvt. Ltd.',   'pro',        1),
-(2, 'Innovatech Solutions',        'ultra',      1),
-(3, 'StartupNest Labs',            'free',       1);
+-- Every tenant starts a 30-day trial on the day the seed is run
+INSERT INTO tenants (tenant_id, name, plan, is_active, subscription_start, subscription_end, subscription_status) VALUES
+(1, 'TechCorp India Pvt. Ltd.',   'pro',        1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial'),
+(2, 'Innovatech Solutions',        'ultra',      1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial'),
+(3, 'StartupNest Labs',            'free',       1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial');
 
 
 -- ══════════════════════════════════════════
@@ -49,28 +50,28 @@ INSERT INTO tenants (tenant_id, name, plan, is_active) VALUES
 -- ══════════════════════════════════════════
 INSERT INTO users (user_id, tenant_id, role_id, first_name, last_name, email, password_hash, is_active) VALUES
 -- TechCorp India (tenant 1) — 1 admin, 2 managers, 5 employees
-(1,  1, 1, 'Arun',      'Kumar',       'arun@techcorp.com',       '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(2,  1, 2, 'Meena',     'Sharma',      'meena@techcorp.com',      '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(3,  1, 2, 'Ravi',      'Krishnan',    'ravi@techcorp.com',       '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(4,  1, 3, 'Raj',       'Patel',       'raj@techcorp.com',        '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(5,  1, 3, 'Priya',     'Nair',        'priya@techcorp.com',      '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(6,  1, 3, 'Suresh',    'Babu',        'suresh@techcorp.com',     '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(7,  1, 3, 'Anitha',    'Reddy',       'anitha@techcorp.com',     '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(8,  1, 3, 'Deepak',    'Menon',       'deepak@techcorp.com',     '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
+(1,  1, 1, 'Arun',      'Kumar',       'arun@techcorp.com',       '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(2,  1, 2, 'Meena',     'Sharma',      'meena@techcorp.com',      '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(3,  1, 2, 'Ravi',      'Krishnan',    'ravi@techcorp.com',       '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(4,  1, 3, 'Raj',       'Patel',       'raj@techcorp.com',        '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(5,  1, 3, 'Priya',     'Nair',        'priya@techcorp.com',      '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(6,  1, 3, 'Suresh',    'Babu',        'suresh@techcorp.com',     '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(7,  1, 3, 'Anitha',    'Reddy',       'anitha@techcorp.com',     '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(8,  1, 3, 'Deepak',    'Menon',       'deepak@techcorp.com',     '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
 
 -- Innovatech Solutions (tenant 2) — 1 admin, 2 managers, 4 employees
-(9,  2, 1, 'Kavya',     'Iyer',        'kavya@innovatech.com',    '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(10, 2, 2, 'Sanjay',    'Verma',       'sanjay@innovatech.com',   '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(11, 2, 2, 'Lakshmi',   'Pillai',      'lakshmi@innovatech.com',  '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(12, 2, 3, 'Arjun',     'Singh',       'arjun@innovatech.com',    '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(13, 2, 3, 'Divya',     'Nambiar',     'divya@innovatech.com',    '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(14, 2, 3, 'Nikhil',    'Gupta',       'nikhil@innovatech.com',   '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(15, 2, 3, 'Pooja',     'Mishra',      'pooja@innovatech.com',    '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
+(9,  2, 1, 'Kavya',     'Iyer',        'kavya@innovatech.com',    '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(10, 2, 2, 'Sanjay',    'Verma',       'sanjay@innovatech.com',   '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(11, 2, 2, 'Lakshmi',   'Pillai',      'lakshmi@innovatech.com',  '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(12, 2, 3, 'Arjun',     'Singh',       'arjun@innovatech.com',    '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(13, 2, 3, 'Divya',     'Nambiar',     'divya@innovatech.com',    '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(14, 2, 3, 'Nikhil',    'Gupta',       'nikhil@innovatech.com',   '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(15, 2, 3, 'Pooja',     'Mishra',      'pooja@innovatech.com',    '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
 
 -- StartupNest Labs (tenant 3) — 1 admin, 1 manager, 1 employee
-(16, 3, 1, 'Vikram',    'Desai',       'vikram@startupnest.com',  '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(17, 3, 2, 'Shreya',    'Joshi',       'shreya@startupnest.com',  '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1),
-(18, 3, 3, 'Kiran',     'Bhat',        'kiran@startupnest.com',   '$2a$12$LQv3c1yqBWVHxkd0LHAkCOYz6TsuOf8gxGR.GP7.uIGKtVxEwrXKi', 1);
+(16, 3, 1, 'Vikram',    'Desai',       'vikram@startupnest.com',  '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(17, 3, 2, 'Shreya',    'Joshi',       'shreya@startupnest.com',  '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
+(18, 3, 3, 'Kiran',     'Bhat',        'kiran@startupnest.com',   '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1);
 
 
 -- ══════════════════════════════════════════
@@ -120,39 +121,39 @@ INSERT INTO team_members (team_id, employee_id) VALUES
 -- ══════════════════════════════════════════
 --  7. PROJECTS (8 projects across tenants)
 -- ══════════════════════════════════════════
-INSERT INTO projects (project_id, tenant_id, name, description, type, priority, status, progress, start_date, end_date, est_end_date) VALUES
+INSERT INTO projects (project_id, tenant_id, team_id, name, description, type, priority, status, progress, start_date, end_date, est_end_date) VALUES
 -- TechCorp (tenant 1)
-(1, 1, 'Customer Portal Redesign',
+(1, 1, 1, 'Customer Portal Redesign',
  'Full redesign of the customer-facing portal using Alpine.js and modern CSS.',
  'Web Development', 'high', 'active', 45, '2026-01-15', NULL, '2026-06-30'),
 
-(2, 1, 'Internal Analytics Dashboard',
+(2, 1, 1, 'Internal Analytics Dashboard',
  'ETL pipeline and analytics dashboard for real-time manager insights.',
  'Data Engineering', 'critical', 'active', 70, '2026-01-01', NULL, '2026-05-15'),
 
-(3, 1, 'Mobile App v2.0',
+(3, 1, 1, 'Mobile App v2.0',
  'Rebuild mobile app with React Native, offline support, and push notifications.',
  'Mobile Development', 'high', 'on_hold', 20, '2026-02-01', NULL, '2026-09-30'),
 
-(4, 1, 'API Gateway Migration',
+(4, 1, 2, 'API Gateway Migration',
  'Migrate legacy REST APIs to new microservices architecture.',
  'Backend', 'medium', 'completed', 100, '2025-10-01', '2026-01-31', '2026-01-31'),
 
 -- Innovatech (tenant 2)
-(5, 2, 'AI Recommendation Engine',
+(5, 2, 3, 'AI Recommendation Engine',
  'Build ML-based product recommendation engine for the e-commerce platform.',
  'Machine Learning', 'critical', 'active', 55, '2026-01-10', NULL, '2026-07-31'),
 
-(6, 2, 'DevOps CI/CD Pipeline',
+(6, 2, 3, 'DevOps CI/CD Pipeline',
  'Automate build, test, and deploy pipeline using GitHub Actions and Docker.',
  'DevOps', 'high', 'active', 80, '2026-01-05', NULL, '2026-04-30'),
 
-(7, 2, 'Customer Feedback Portal',
+(7, 2, 4, 'Customer Feedback Portal',
  'Multilingual feedback collection system with sentiment analysis.',
  'Web Development', 'medium', 'active', 35, '2026-02-15', NULL, '2026-08-15'),
 
 -- StartupNest (tenant 3)
-(8, 3, 'MVP Product Launch',
+(8, 3, NULL, 'MVP Product Launch',
  'End-to-end product development and launch of the first MVP.',
  'Full Stack', 'critical', 'active', 30, '2026-03-01', NULL, '2026-06-01');
 
@@ -407,43 +408,52 @@ INSERT INTO monthly_reports (tenant_id, month, total_tasks, active_projects, com
 -- ══════════════════════════════════════════
 --  17. ANALYTICS SUMMARY
 -- ══════════════════════════════════════════
-INSERT INTO analytics_summary (tenant_id, total_projects, active_projects, total_tasks, completed_tasks, pending_tasks, inprogress_tasks, total_teams, total_employees) VALUES
-(1, 4, 3, 12, 7, 3, 2, 2, 5),
-(2, 3, 3, 9,  5, 2, 2, 2, 4),
-(3, 1, 1, 3,  1, 1, 1, 0, 1);
+-- Counted from the rows above, so the totals always match the sample data
+INSERT INTO analytics_summary (tenant_id, total_projects, active_projects, total_tasks, completed_tasks, pending_tasks, inprogress_tasks, total_teams, total_employees)
+SELECT
+  t.tenant_id,
+  (SELECT COUNT(*) FROM projects p WHERE p.tenant_id = t.tenant_id),
+  (SELECT COUNT(*) FROM projects p WHERE p.tenant_id = t.tenant_id AND p.status = 'active'),
+  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id),
+  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'completed'),
+  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'pending'),
+  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'in_progress'),
+  (SELECT COUNT(*) FROM teams m WHERE m.tenant_id = t.tenant_id),
+  (SELECT COUNT(*) FROM users u WHERE u.tenant_id = t.tenant_id AND u.role_id = 3)
+FROM tenants t;
 
 
 -- ══════════════════════════════════════════
 --  18. ATTENDANCE (March 2026 records)
 -- ══════════════════════════════════════════
-INSERT INTO attendance (user_id, tenant_id, date, check_in, check_out, status, work_hours, notes) VALUES
+INSERT INTO attendance (user_id, tenant_id, date, clock_in, clock_out, status, notes) VALUES
 -- TechCorp (tenant 1) — Raj, Priya, Suresh
-(4,  1, '2026-03-24', '2026-03-24 09:05:00', '2026-03-24 18:10:00', 'present',   9.08, NULL),
-(4,  1, '2026-03-25', '2026-03-25 09:30:00', '2026-03-25 18:00:00', 'present',   8.50, NULL),
-(4,  1, '2026-03-26', '2026-03-26 10:15:00', '2026-03-26 18:30:00', 'late',      8.25, 'Traffic delay'),
-(4,  1, '2026-03-27', NULL,                   NULL,                  'on_leave',  0.00, 'Sick leave'),
-(4,  1, '2026-03-28', '2026-03-28 09:00:00', '2026-03-28 18:00:00', 'present',   9.00, NULL),
-(5,  1, '2026-03-24', '2026-03-24 08:55:00', '2026-03-24 18:20:00', 'present',   9.42, NULL),
-(5,  1, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 13:00:00', 'half_day',  4.00, 'Doctor appointment'),
-(5,  1, '2026-03-26', '2026-03-26 09:10:00', '2026-03-26 18:15:00', 'present',   9.08, NULL),
-(5,  1, '2026-03-27', '2026-03-27 09:00:00', '2026-03-27 18:00:00', 'present',   9.00, NULL),
-(5,  1, '2026-03-28', '2026-03-28 09:05:00', '2026-03-28 18:05:00', 'present',   9.00, NULL),
-(6,  1, '2026-03-24', '2026-03-24 09:00:00', '2026-03-24 18:00:00', 'present',   9.00, NULL),
-(6,  1, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 18:30:00', 'present',   9.50, NULL),
-(6,  1, '2026-03-26', NULL,                   NULL,                  'absent',    0.00, 'No show — unmarked'),
-(6,  1, '2026-03-27', '2026-03-27 09:15:00', '2026-03-27 18:00:00', 'present',   8.75, NULL),
-(6,  1, '2026-03-28', '2026-03-28 09:00:00', '2026-03-28 18:00:00', 'present',   9.00, NULL),
+(4,  1, '2026-03-24', '2026-03-24 09:05:00', '2026-03-24 18:10:00', 'present', NULL),
+(4,  1, '2026-03-25', '2026-03-25 09:30:00', '2026-03-25 18:00:00', 'present', NULL),
+(4,  1, '2026-03-26', '2026-03-26 10:15:00', '2026-03-26 18:30:00', 'late', 'Traffic delay'),
+(4,  1, '2026-03-27', NULL,                   NULL,                  'on_leave', 'Sick leave'),
+(4,  1, '2026-03-28', '2026-03-28 09:00:00', '2026-03-28 18:00:00', 'present', NULL),
+(5,  1, '2026-03-24', '2026-03-24 08:55:00', '2026-03-24 18:20:00', 'present', NULL),
+(5,  1, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 13:00:00', 'half_day', 'Doctor appointment'),
+(5,  1, '2026-03-26', '2026-03-26 09:10:00', '2026-03-26 18:15:00', 'present', NULL),
+(5,  1, '2026-03-27', '2026-03-27 09:00:00', '2026-03-27 18:00:00', 'present', NULL),
+(5,  1, '2026-03-28', '2026-03-28 09:05:00', '2026-03-28 18:05:00', 'present', NULL),
+(6,  1, '2026-03-24', '2026-03-24 09:00:00', '2026-03-24 18:00:00', 'present', NULL),
+(6,  1, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 18:30:00', 'present', NULL),
+(6,  1, '2026-03-26', NULL,                   NULL,                  'absent', 'No show — unmarked'),
+(6,  1, '2026-03-27', '2026-03-27 09:15:00', '2026-03-27 18:00:00', 'present', NULL),
+(6,  1, '2026-03-28', '2026-03-28 09:00:00', '2026-03-28 18:00:00', 'present', NULL),
 -- Innovatech (tenant 2) — Arjun, Divya
-(12, 2, '2026-03-24', '2026-03-24 09:00:00', '2026-03-24 18:30:00', 'present',   9.50, NULL),
-(12, 2, '2026-03-25', '2026-03-25 09:10:00', '2026-03-25 18:00:00', 'present',   8.83, NULL),
-(12, 2, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:00:00', 'present',   9.00, NULL),
-(13, 2, '2026-03-24', '2026-03-24 09:30:00', '2026-03-24 18:00:00', 'present',   8.50, NULL),
-(13, 2, '2026-03-25', NULL,                   NULL,                  'on_leave',  0.00, 'Casual leave'),
-(13, 2, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:15:00', 'present',   9.25, NULL),
+(12, 2, '2026-03-24', '2026-03-24 09:00:00', '2026-03-24 18:30:00', 'present', NULL),
+(12, 2, '2026-03-25', '2026-03-25 09:10:00', '2026-03-25 18:00:00', 'present', NULL),
+(12, 2, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:00:00', 'present', NULL),
+(13, 2, '2026-03-24', '2026-03-24 09:30:00', '2026-03-24 18:00:00', 'present', NULL),
+(13, 2, '2026-03-25', NULL,                   NULL,                  'on_leave', 'Casual leave'),
+(13, 2, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:15:00', 'present', NULL),
 -- StartupNest (tenant 3) — Kiran
-(18, 3, '2026-03-24', '2026-03-24 10:00:00', '2026-03-24 19:00:00', 'late',      9.00, 'WFH — started late'),
-(18, 3, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 18:00:00', 'present',   9.00, NULL),
-(18, 3, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:00:00', 'present',   9.00, NULL);
+(18, 3, '2026-03-24', '2026-03-24 10:00:00', '2026-03-24 19:00:00', 'late', 'WFH — started late'),
+(18, 3, '2026-03-25', '2026-03-25 09:00:00', '2026-03-25 18:00:00', 'present', NULL),
+(18, 3, '2026-03-26', '2026-03-26 09:00:00', '2026-03-26 18:00:00', 'present', NULL);
 
 
 -- ══════════════════════════════════════════
@@ -488,91 +498,3 @@ INSERT INTO leave_requests (user_id, tenant_id, leave_type, start_date, end_date
 (18, 3, 'casual',     '2026-04-02', '2026-04-02', 1.0,
  'College convocation ceremony.',
  'approved', 17, '2026-03-30 14:00:00', 'Congrats! Approved.');
-
-
-USE saas_pm;
-
-UPDATE users
-SET password_hash = '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.'
-WHERE email IN (
-  'arun@techcorp.com',
-  'meena@techcorp.com',
-  'ravi@techcorp.com',
-  'raj@techcorp.com',
-  'priya@techcorp.com',
-  'suresh@techcorp.com',
-  'anitha@techcorp.com',
-  'deepak@techcorp.com',
-  'kavya@innovatech.com',
-  'sanjay@innovatech.com',
-  'lakshmi@innovatech.com',
-  'arjun@innovatech.com',
-  'divya@innovatech.com',
-  'nikhil@innovatech.com',
-  'pooja@innovatech.com',
-  'vikram@startupnest.com',
-  'shreya@startupnest.com',
-  'kiran@startupnest.com'
-);
-
--- Confirm all 18 rows updated
-SELECT email, LEFT(password_hash, 30) AS hash_preview
-FROM users
-ORDER BY tenant_id, role_id;
-
-USE saas_pm;
-
--- Add the team_id column
-ALTER TABLE projects
-ADD COLUMN team_id INT NULL;
-
--- Add foreign key as a separate statement
-ALTER TABLE projects
-ADD CONSTRAINT fk_projects_team
-FOREIGN KEY (team_id) REFERENCES teams(team_id) ON DELETE SET NULL;
-
--- Assign teams to existing projects
-UPDATE projects SET team_id = 1 WHERE project_id IN (1, 2, 3) AND tenant_id = 1;
-UPDATE projects SET team_id = 2 WHERE project_id = 4 AND tenant_id = 1;
-UPDATE projects SET team_id = 3 WHERE project_id IN (5, 6) AND tenant_id = 2;
-UPDATE projects SET team_id = 4 WHERE project_id = 7 AND tenant_id = 2;
-
--- Confirm it worked
-SELECT p.project_id, p.name, p.team_id, t.team_name
-FROM projects p
-LEFT JOIN teams t ON p.team_id = t.team_id
-WHERE p.tenant_id = 1;
-
--- Add security fields to users table
-ALTER TABLE users
-  ADD COLUMN secondary_email   VARCHAR(150) NULL,
-  ADD COLUMN phone             VARCHAR(20)  NULL,
-  ADD COLUMN two_factor_enabled TINYINT(1)  NOT NULL DEFAULT 0,
-  ADD COLUMN reset_token       VARCHAR(255) NULL,
-  ADD COLUMN reset_token_expiry DATETIME    NULL;
-
-ALTER TABLE users
-  ADD COLUMN avatar_url       VARCHAR(500)  NULL,
-  ADD COLUMN bio              TEXT          NULL,
-  ADD COLUMN department       VARCHAR(100)  NULL,
-  ADD COLUMN job_title        VARCHAR(100)  NULL,
-  ADD COLUMN location         VARCHAR(150)  NULL,
-  ADD COLUMN timezone         VARCHAR(80)   NULL DEFAULT 'Asia/Kolkata',
-  ADD COLUMN date_of_birth    DATE          NULL,
-  ADD COLUMN gender           ENUM('male','female','non_binary','prefer_not_to_say') NULL,
-  ADD COLUMN linkedin_url     VARCHAR(300)  NULL,
-  ADD COLUMN notification_email  TINYINT(1) NOT NULL DEFAULT 1,
-  ADD COLUMN notification_sms    TINYINT(1) NOT NULL DEFAULT 0,
-  ADD COLUMN theme_preference VARCHAR(10)   NOT NULL DEFAULT 'system';
-
-ALTER TABLE tenants
-  ADD COLUMN subscription_start DATE NULL,
-  ADD COLUMN subscription_end   DATE NULL,
-  ADD COLUMN subscription_status ENUM('active','expired','trial') NOT NULL DEFAULT 'trial';
-
--- Set existing tenants a 30-day trial from today
-UPDATE tenants
-SET subscription_start  = CURDATE(),
-    subscription_end    = DATE_ADD(CURDATE(), INTERVAL 30 DAY),
-    subscription_status = 'trial'
-WHERE subscription_end IS NULL;

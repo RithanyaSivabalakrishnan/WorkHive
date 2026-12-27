@@ -67,24 +67,9 @@ saas-project/
 │   └── attendance.html          # Attendance page
 │
 └── database/
-    ├── saas_pm_tenants.sql
-    ├── saas_pm_roles.sql
-    ├── saas_pm_teams.sql
-    ├── saas_pm_team_members.sql
-    ├── saas_pm_projects.sql
-    ├── saas_pm_tasks.sql
-    ├── saas_pm_task_files.sql
-    ├── saas_pm_project_files.sql
-    ├── saas_pm_notifications.sql
-    ├── saas_pm_activity_logs.sql
-    ├── saas_pm_leave_requests.sql
-    ├── saas_pm_subscriptions.sql
-    ├── saas_pm_billing_summary.sql
-    ├── saas_pm_monthly_reports.sql
-    ├── saas_pm_analytics_summary.sql
-    ├── saas_pm_queries.sql
-    ├── saas_pm_team_messages.sql
-    └── saas_pm_tenant_metrics.sql
+    ├── schema.sql               # All tables (the single source of truth)
+    ├── seed.sql                 # Sample data for development
+    └── saas_pm_triggers.sql     # Triggers and stored procedures
 ```
 
 ---
@@ -187,43 +172,25 @@ CORS_ORIGIN=http://localhost:5500
 
 ### Step 5 — Create the Database
 
-Open MySQL and run:
+> ⚠️ `schema.sql` starts by **deleting** any existing `saas_pm` database. Back it up first if you need its data.
 
-```sql
-CREATE DATABASE saas_pm CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci;
-USE saas_pm;
-```
-
-Then import all schema files from the `database/` folder:
+Run these commands from the project's main folder, **in this order**:
 
 ```bash
-cd database
-
-# macOS / Linux — import all at once
-for f in saas_pm_*.sql; do
-  mysql -u root -p saas_pm < "$f"
-done
-
-# Windows — run each line individually
-mysql -u root -p saas_pm < saas_pm_tenants.sql
-mysql -u root -p saas_pm < saas_pm_roles.sql
-mysql -u root -p saas_pm < saas_pm_teams.sql
-mysql -u root -p saas_pm < saas_pm_team_members.sql
-mysql -u root -p saas_pm < saas_pm_projects.sql
-mysql -u root -p saas_pm < saas_pm_tasks.sql
-mysql -u root -p saas_pm < saas_pm_task_files.sql
-mysql -u root -p saas_pm < saas_pm_project_files.sql
-mysql -u root -p saas_pm < saas_pm_notifications.sql
-mysql -u root -p saas_pm < saas_pm_activity_logs.sql
-mysql -u root -p saas_pm < saas_pm_leave_requests.sql
-mysql -u root -p saas_pm < saas_pm_subscriptions.sql
-mysql -u root -p saas_pm < saas_pm_billing_summary.sql
-mysql -u root -p saas_pm < saas_pm_monthly_reports.sql
-mysql -u root -p saas_pm < saas_pm_analytics_summary.sql
-mysql -u root -p saas_pm < saas_pm_queries.sql
-mysql -u root -p saas_pm < saas_pm_team_messages.sql
-mysql -u root -p saas_pm < saas_pm_tenant_metrics.sql
+mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
+mysql -u root -p --default-character-set=utf8mb4 saas_pm -e "source database/seed.sql"
+mysql -u root -p --default-character-set=utf8mb4 saas_pm -e "source database/saas_pm_triggers.sql"
 ```
+
+| File | What it does |
+|------|--------------|
+| `schema.sql` | Creates the database and all tables |
+| `seed.sql` | Adds sample companies, users, projects and tasks |
+| `saas_pm_triggers.sql` | Adds triggers and stored procedures |
+
+Triggers go last because `seed.sql` fills in the dashboard totals itself; earlier, they would be counted twice. To reset your data, run all three again.
+
+Sample login: `arun@techcorp.com` with password `password123` (development only).
 
 Verify tables exist:
 

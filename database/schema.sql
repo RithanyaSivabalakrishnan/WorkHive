@@ -11,6 +11,9 @@ CREATE TABLE tenants (
   plan       ENUM('free','pro','ultra','enterprise') NOT NULL DEFAULT 'free',
   config     JSON,
   is_active  TINYINT(1)   NOT NULL DEFAULT 1,
+  subscription_start  DATE,
+  subscription_end    DATE,
+  subscription_status ENUM('active','expired','trial') NOT NULL DEFAULT 'trial',
   created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -47,6 +50,20 @@ CREATE TABLE users (
   secondary_email VARCHAR(150),
   phone         VARCHAR(20),
   two_factor_enabled TINYINT(1) NOT NULL DEFAULT 0,
+  reset_token        VARCHAR(255),            -- one-time code for password reset and 2FA
+  reset_token_expiry DATETIME,
+  avatar_url         VARCHAR(500),
+  bio                TEXT,
+  department         VARCHAR(100),
+  job_title          VARCHAR(100),
+  location           VARCHAR(150),
+  timezone           VARCHAR(80) DEFAULT 'Asia/Kolkata',
+  date_of_birth      DATE,
+  gender             ENUM('male','female','non_binary','prefer_not_to_say'),
+  linkedin_url       VARCHAR(300),
+  notification_email TINYINT(1)  NOT NULL DEFAULT 1,
+  notification_sms   TINYINT(1)  NOT NULL DEFAULT 0,
+  theme_preference   VARCHAR(10) NOT NULL DEFAULT 'system',
   is_active     TINYINT(1)    NOT NULL DEFAULT 1,
   created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -86,6 +103,8 @@ CREATE TABLE billing_summary (
   id              INT            AUTO_INCREMENT PRIMARY KEY,
   tenant_id       INT            NOT NULL,
   billing_period  VARCHAR(20)    NOT NULL,   -- e.g. "2026-03"
+  period_start    TIMESTAMP      NULL DEFAULT CURRENT_TIMESTAMP,
+  period_end      TIMESTAMP      NULL DEFAULT NULL,
   base_charge     DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   usage_charge    DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   storage_gb      DECIMAL(8,2)   NOT NULL DEFAULT 0.00,
@@ -137,6 +156,7 @@ CREATE TABLE team_members (
 CREATE TABLE projects (
   project_id    INT          AUTO_INCREMENT PRIMARY KEY,
   tenant_id     INT          NOT NULL,
+  team_id       INT,                               -- NULL = no team assigned
   name          VARCHAR(150) NOT NULL,
   description   TEXT,
   type          VARCHAR(80),
@@ -150,7 +170,9 @@ CREATE TABLE projects (
   updated_at    TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id) ON DELETE CASCADE,
+  FOREIGN KEY (team_id)   REFERENCES teams(team_id)     ON DELETE SET NULL,
   INDEX idx_projects_tenant   (tenant_id),
+  INDEX idx_projects_team     (team_id),
   INDEX idx_projects_status   (status)
 ) ENGINE=InnoDB;
 
@@ -395,10 +417,9 @@ CREATE TABLE attendance (
   user_id      INT           NOT NULL,
   tenant_id    INT           NOT NULL,
   date         DATE          NOT NULL,
-  check_in     TIMESTAMP     NULL,
-  check_out    TIMESTAMP     NULL,
+  clock_in     DATETIME      NULL,
+  clock_out    DATETIME      NULL,
   status       ENUM('present','absent','half_day','late','on_leave') NOT NULL DEFAULT 'present',
-  work_hours   DECIMAL(4,2)  NULL DEFAULT 0.00,
   notes        VARCHAR(255)  NULL,
   created_at   TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
@@ -439,5 +460,5 @@ CREATE TABLE leave_requests (
 ) ENGINE=InnoDB;
 
 
--- Verify all 21 tables
+-- Verify all 23 tables
 SHOW TABLES;
