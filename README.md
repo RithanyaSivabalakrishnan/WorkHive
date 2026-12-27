@@ -54,7 +54,9 @@ saas-project/
 │   │   ├── profile.js           # User profile
 │   │   ├── owner.js             # SaaS owner routes
 │   │   └── subscription.js      # Plan management
-│   ├── server.js                # Main Express app entry point
+│   ├── tests/                   # API tests (npm test)
+│   ├── app.js                   # Express app: middleware and routes
+│   ├── server.js                # Entry point: starts server and scheduled jobs
 │   ├── package.json             # Node dependencies
 │   └── .env                     # ⚠️ YOU MUST CREATE THIS FILE (see below)
 │
@@ -376,6 +378,17 @@ Run with:
 ```bash
 npm run dev
 ```
+
+---
+
+## Running the Tests
+
+```bash
+cd backend
+npm test
+```
+
+MySQL must be running and `backend/.env` must exist. The tests build their own `saas_pm_test` database and never use `saas_pm`, so your MySQL user needs permission to create databases. No emails are sent.
 
 ---
 
