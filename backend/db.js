@@ -17,6 +17,7 @@ const pool = mysql.createPool({
   connectionLimit:   10,      // Max simultaneous connections
   queueLimit:        0,       // Unlimited queue (0 = no limit)
   timezone:          '+05:30', // IST — matches your system timezone
+  dateStrings:       ['DATE'], // Return DATE as '2026-06-30'; a JS Date would shift it to the day before in JSON
   charset:           'utf8mb4',
   // MySQL 8 sends a public key to protect the password at login. Accept it without
   // TLS only from this computer; a remote database must use an encrypted connection.

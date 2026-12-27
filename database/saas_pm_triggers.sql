@@ -7,6 +7,7 @@
 DROP TRIGGER IF EXISTS trg_after_project_insert;
 DROP TRIGGER IF EXISTS trg_after_project_delete;
 DROP TRIGGER IF EXISTS trg_after_task_insert;
+DROP TRIGGER IF EXISTS trg_before_task_update;
 DROP TRIGGER IF EXISTS trg_after_task_update;
 DROP TRIGGER IF EXISTS trg_after_task_delete;
 
@@ -83,6 +84,21 @@ BEGIN
 
   INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
   VALUES (v_tenant_id, 'CREATE', 'task', NEW.task_id, NEW.assigned_by);
+END$$
+
+-- ============================================================
+-- Before a task is updated: keep completed_at in step with status
+-- (BEFORE, because only a BEFORE trigger may change the row being saved)
+-- ============================================================
+CREATE TRIGGER trg_before_task_update
+BEFORE UPDATE ON tasks
+FOR EACH ROW
+BEGIN
+  IF NEW.status != 'completed' THEN
+    SET NEW.completed_at = NULL;
+  ELSEIF OLD.status != 'completed' THEN
+    SET NEW.completed_at = NOW();
+  END IF;
 END$$
 
 -- ============================================================

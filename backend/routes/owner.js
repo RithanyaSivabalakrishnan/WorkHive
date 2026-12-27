@@ -3,6 +3,7 @@
 const express = require('express');
 const db      = require('../db');
 const router  = express.Router();
+const { PROGRESS_SQL } = require('../services/projects');
 
 // GET /api/owner/organisations — all orgs with full details
 // GET /api/owner/organisations
@@ -48,8 +49,9 @@ router.get('/organisations', async (req, res) => {
     );
 
     const [projects] = await db.query(
-      `SELECT project_id, tenant_id, name, type, priority, status, progress, created_at
-       FROM projects ORDER BY tenant_id, created_at DESC`
+      `SELECT p.project_id, p.tenant_id, p.name, p.type, p.priority, p.status,
+              ${PROGRESS_SQL} AS progress, p.created_at
+       FROM projects p ORDER BY p.tenant_id, p.created_at DESC`
     );
 
     res.json({ success: true, data: { orgs, members, projects } });

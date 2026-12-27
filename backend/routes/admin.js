@@ -7,6 +7,7 @@ const bcrypt = require('bcryptjs');
 const db = require('../db');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
+const { PRIORITIES, STATUSES, PROGRESS_SQL, isRealDate, isAfterProjectEnd } = require('../services/projects');
 
 // ── GET /api/admin/projects ──────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -15,7 +16,8 @@ const [projects] = await db.query(
 `SELECT p.*,
 t.team_name, t.team_id AS assigned_team_id,
 COUNT(tk.task_id) AS total_tasks,
-SUM(tk.status = 'completed') AS completed_tasks
+SUM(tk.status = 'completed') AS completed_tasks,
+${PROGRESS_SQL} AS progress
 FROM projects p
 LEFT JOIN teams t ON p.team_id = t.team_id
 LEFT JOIN tasks tk ON p.project_id = tk.project_id
@@ -76,33 +78,61 @@ try {
 });
 
 // ── PUT /api/admin/projects/:id ──────────────────────────────────────────────
+// Replaces all editable fields, so the caller sends the whole form.
 router.put('/projects/:id', async (req, res) => {
-const { name, description, type, priority, status, estimated_end_date, team_id } = req.body;
-try {
-if (team_id) {
-const [[existing]] = await db.query(
-`SELECT project_id FROM projects
-WHERE team_id=? AND tenant_id=? AND project_id != ?
-AND status NOT IN ('completed','cancelled')`,
-[team_id, req.user.tenant_id, req.params.id]
-);
-if (existing) {
-return res.status(409).json({ success: false, error: 'This team is already assigned to another active project.' });
-}
-}
+  const { description, type, priority, status } = req.body;
+  const name = typeof req.body.name === 'string' ? req.body.name.trim() : '';
+  const estEndDate = req.body.estimated_end_date || null;
+  const teamId = req.body.team_id || null;
+  const reject = (code, error) => res.status(code).json({ success: false, error });
 
-await db.query(
-`UPDATE projects SET name=?, description=?, type=?, priority=?, status=?,
-estimated_end_date=?, team_id=?
-WHERE project_id=? AND tenant_id=?`,
-[name, description, type, priority, status, estimated_end_date,
-team_id || null, req.params.id, req.user.tenant_id]
-);
-res.json({ success: true, message: 'Project updated.' });
-} catch (err) {
-console.error(err);
-res.status(500).json({ success: false, error: 'Failed to update project.' });
-}
+  if (!name) return reject(400, 'Project name is required.');
+  if (!PRIORITIES.includes(priority)) return reject(400, 'Choose a valid priority.');
+  if (!STATUSES.includes(status)) return reject(400, 'Choose a valid status.');
+  if (estEndDate && !isRealDate(estEndDate)) return reject(400, 'Enter a valid end date.');
+
+  try {
+    const [[current]] = await db.query(
+      'SELECT team_id, status FROM projects WHERE project_id=? AND tenant_id=?',
+      [req.params.id, req.user.tenant_id]
+    );
+    if (!current) return reject(404, 'Project not found.');
+
+    if (teamId) {
+      const [[team]] = await db.query(
+        'SELECT team_id FROM teams WHERE team_id=? AND tenant_id=?',
+        [teamId, req.user.tenant_id]
+      );
+      if (!team) return reject(400, 'Team not found.');
+
+      // A team may take only one open project. Check this when the edit gives the
+      // team new work (team changed, or project reopened), not on a simple rename.
+      const isOpen = (value) => !['completed', 'cancelled'].includes(value);
+      const teamChanged = Number(teamId) !== current.team_id;
+      if (isOpen(status) && (teamChanged || !isOpen(current.status))) {
+        const [[existing]] = await db.query(
+          `SELECT project_id FROM projects
+           WHERE team_id=? AND tenant_id=? AND project_id != ?
+             AND status NOT IN ('completed','cancelled')`,
+          [teamId, req.user.tenant_id, req.params.id]
+        );
+        if (existing) return reject(409, 'This team is already assigned to another active project.');
+      }
+    }
+
+    await db.query(
+      `UPDATE projects SET name=?, description=?, type=?, priority=?, status=?,
+              est_end_date=?, team_id=?
+       WHERE project_id=? AND tenant_id=?`,
+      [name, description || null, type || null, priority, status, estEndDate,
+        teamId, req.params.id, req.user.tenant_id]
+    );
+
+    res.json({ success: true, message: 'Project updated.' });
+  } catch (err) {
+    console.error(err);
+    reject(500, 'Failed to update project.');
+  }
 });
 
 // ── DELETE /api/admin/projects/:id ──────────────────────────────────────────
@@ -348,6 +378,10 @@ if (!project_id || !name) {
 }
 
 try {
+  if (await isAfterProjectEnd(deadline, project_id)) {
+    return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
+  }
+
   await db.query('SET @tid=0, @err=""');
   await db.query(
     `CALL sp_create_task(?, ?, ?, ?, ?, ?, ?, @tid, @err)`,

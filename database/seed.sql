@@ -121,41 +121,41 @@ INSERT INTO team_members (team_id, employee_id) VALUES
 -- ══════════════════════════════════════════
 --  7. PROJECTS (8 projects across tenants)
 -- ══════════════════════════════════════════
-INSERT INTO projects (project_id, tenant_id, team_id, name, description, type, priority, status, progress, start_date, end_date, est_end_date) VALUES
+INSERT INTO projects (project_id, tenant_id, team_id, name, description, type, priority, status, start_date, end_date, est_end_date) VALUES
 -- TechCorp (tenant 1)
 (1, 1, 1, 'Customer Portal Redesign',
  'Full redesign of the customer-facing portal using Alpine.js and modern CSS.',
- 'Web Development', 'high', 'active', 45, '2026-01-15', NULL, '2026-06-30'),
+ 'Web Development', 'high', 'active', '2026-01-15', NULL, '2026-06-30'),
 
 (2, 1, 1, 'Internal Analytics Dashboard',
  'ETL pipeline and analytics dashboard for real-time manager insights.',
- 'Data Engineering', 'critical', 'active', 70, '2026-01-01', NULL, '2026-05-15'),
+ 'Data Engineering', 'critical', 'active', '2026-01-01', NULL, '2026-05-15'),
 
 (3, 1, 1, 'Mobile App v2.0',
  'Rebuild mobile app with React Native, offline support, and push notifications.',
- 'Mobile Development', 'high', 'on_hold', 20, '2026-02-01', NULL, '2026-09-30'),
+ 'Mobile Development', 'high', 'on_hold', '2026-02-01', NULL, '2026-09-30'),
 
 (4, 1, 2, 'API Gateway Migration',
  'Migrate legacy REST APIs to new microservices architecture.',
- 'Backend', 'medium', 'completed', 100, '2025-10-01', '2026-01-31', '2026-01-31'),
+ 'Backend', 'medium', 'completed', '2025-10-01', '2026-01-31', '2026-01-31'),
 
 -- Innovatech (tenant 2)
 (5, 2, 3, 'AI Recommendation Engine',
  'Build ML-based product recommendation engine for the e-commerce platform.',
- 'Machine Learning', 'critical', 'active', 55, '2026-01-10', NULL, '2026-07-31'),
+ 'Machine Learning', 'critical', 'active', '2026-01-10', NULL, '2026-07-31'),
 
 (6, 2, 3, 'DevOps CI/CD Pipeline',
  'Automate build, test, and deploy pipeline using GitHub Actions and Docker.',
- 'DevOps', 'high', 'active', 80, '2026-01-05', NULL, '2026-04-30'),
+ 'DevOps', 'high', 'active', '2026-01-05', NULL, '2026-04-30'),
 
 (7, 2, 4, 'Customer Feedback Portal',
  'Multilingual feedback collection system with sentiment analysis.',
- 'Web Development', 'medium', 'active', 35, '2026-02-15', NULL, '2026-08-15'),
+ 'Web Development', 'medium', 'active', '2026-02-15', NULL, '2026-08-15'),
 
 -- StartupNest (tenant 3)
 (8, 3, NULL, 'MVP Product Launch',
  'End-to-end product development and launch of the first MVP.',
- 'Full Stack', 'critical', 'active', 30, '2026-03-01', NULL, '2026-06-01');
+ 'Full Stack', 'critical', 'active', '2026-03-01', NULL, '2026-06-01');
 
 
 -- ══════════════════════════════════════════
@@ -201,6 +201,9 @@ INSERT INTO tasks (task_id, project_id, assigned_by, assigned_to, name, descript
 (22, 8, 17, 18, 'Setup Project Repository',          'GitHub monorepo with backend and frontend scaffolding.',            'completed',   'medium',   '2026-03-05', 100),
 (23, 8, 17, 18, 'Build Landing Page',                'Responsive landing page with hero, features, and pricing sections.','in_progress', 'high',     '2026-03-25', 65),
 (24, 8, 17, 18, 'Implement User Registration',       'Register endpoint, email verification, and JWT login.',             'pending',     'critical', '2026-04-01', 0);
+
+-- Sample tasks were finished on their deadline
+UPDATE tasks SET completed_at = deadline WHERE status = 'completed';
 
 
 -- ══════════════════════════════════════════

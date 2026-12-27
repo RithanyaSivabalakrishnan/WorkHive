@@ -5,6 +5,7 @@
 const express = require('express');
 const db = require('../db');
 const router = express.Router();
+const { PROGRESS_SQL, isAfterProjectEnd } = require('../services/projects');
 
 // ── GET /api/manager/projects ────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -19,7 +20,8 @@ router.get('/projects', async (req, res) => {
                    COUNT(tk.task_id) AS total_tasks,
                    SUM(tk.status='completed') AS completed_tasks,
                    SUM(tk.status='in_progress') AS inprogress_tasks,
-                   SUM(tk.status='pending') AS pending_tasks
+                   SUM(tk.status='pending') AS pending_tasks,
+                   ${PROGRESS_SQL} AS progress
                  FROM projects p
                  LEFT JOIN teams t ON p.team_id = t.team_id
                  LEFT JOIN tasks tk ON p.project_id = tk.project_id
@@ -92,13 +94,8 @@ router.post('/tasks', async (req, res) => {
     return res.status(400).json({ success: false, error: 'project_id and title are required.' });
   }
   try {
-    if (due_date) {
-      const [[project]] = await db.query('SELECT end_date FROM projects WHERE project_id = ?', [project_id]);
-      if (project && project.end_date) {
-        if (new Date(due_date) > new Date(project.end_date)) {
-          return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
-        }
-      }
+    if (await isAfterProjectEnd(due_date, project_id)) {
+      return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
     }
 
     const [result] = await db.query(
@@ -157,16 +154,9 @@ router.put('/tasks/:id/assign', async (req, res) => {
 router.put('/tasks/:id', async (req, res) => {
   const { title, description, priority, due_date, status } = req.body;
   try {
-    if (due_date) {
-      const [[task]] = await db.query('SELECT project_id FROM tasks WHERE task_id = ?', [req.params.id]);
-      if (task) {
-        const [[project]] = await db.query('SELECT end_date FROM projects WHERE project_id = ?', [task.project_id]);
-        if (project && project.end_date) {
-          if (new Date(due_date) > new Date(project.end_date)) {
-            return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
-          }
-        }
-      }
+    const [[task]] = await db.query('SELECT project_id FROM tasks WHERE task_id = ?', [req.params.id]);
+    if (task && await isAfterProjectEnd(due_date, task.project_id)) {
+      return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
     }
 
     await db.query(

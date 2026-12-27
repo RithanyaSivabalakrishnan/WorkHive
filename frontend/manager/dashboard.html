@@ -547,9 +547,9 @@
                         <td><span class="badge" :class="'badge-' + p.status" x-text="p.status"></span></td>
                         <td style="min-width:110px">
                           <div class="prog-wrap">
-                            <div class="prog-bar" :style="`width:${p.progress}`"></div>
+                            <div class="prog-bar" :style="`width:${p.progress}%`"></div>
                           </div>
-                          <span style="font-size:11px;color:var(--txtm)" x-text="p.progress"></span>
+                          <span style="font-size:11px;color:var(--txtm)" x-text="p.progress + '%'"></span>
                         </td>
                         <td x-text="`${p.completed_tasks ?? 0}/${p.total_tasks ?? 0}`"></td>
                       </tr>
@@ -863,7 +863,7 @@
               <option value="critical">Critical</option>
             </select>
           </div>
-          <div class="field"><label>Due Date</label><input type="date" x-model="newTask.due_date" :max="newTask.project_id && projects.find(p => p.project_id == newTask.project_id)?.end_date ? fmtDate(projects.find(p => p.project_id == newTask.project_id).end_date) : ''" /></div>
+          <div class="field"><label>Due Date</label><input type="date" x-model="newTask.due_date" :max="newTask.project_id && projects.find(p => p.project_id == newTask.project_id)?.est_end_date ? fmtDate(projects.find(p => p.project_id == newTask.project_id).est_end_date) : ''" /></div>
         </div>
         <div class="modal-btns">
           <button class="btn-sm ghost" @click="modal=''">Cancel</button>

@@ -1470,6 +1470,9 @@
                       <td x-text="fmtDate(p.est_end_date)"></td>
                       <td x-text="p.team_name ?? 'Unassigned'"></td>
                       <td>
+                        <button class="btn-sm ghost" @click="openEditProject(p)">
+                          Edit
+                        </button>
                         <button class="btn-sm ghost" @click="deleteProject(p.project_id)">
                           Delete
                         </button>
@@ -2313,6 +2316,63 @@
     </div>
   </div>
 
+  <!-- ── EDIT PROJECT MODAL ── -->
+  <div class="modal-bg" x-show="modal==='editProject'" x-cloak @click.self="closeModal()">
+    <div class="modal">
+      <h3>Edit Project</h3>
+      <div class="field">
+        <label for="edit-name">Project Name</label>
+        <input id="edit-name" type="text" maxlength="150" x-model="projectForm.name" />
+      </div>
+      <div class="field">
+        <label for="edit-description">Description</label>
+        <textarea id="edit-description" rows="3" x-model="projectForm.description"></textarea>
+      </div>
+      <div style="display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp4)">
+        <div class="field">
+          <label for="edit-type">Type</label>
+          <input id="edit-type" type="text" maxlength="80" x-model="projectForm.type" />
+        </div>
+        <div class="field">
+          <label for="edit-priority">Priority</label>
+          <select id="edit-priority" x-model="projectForm.priority">
+            <option value="low">Low</option>
+            <option value="medium">Medium</option>
+            <option value="high">High</option>
+            <option value="critical">Critical</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-status">Status</label>
+          <select id="edit-status" x-model="projectForm.status">
+            <option value="active">Active</option>
+            <option value="on_hold">On hold</option>
+            <option value="completed">Completed</option>
+            <option value="cancelled">Cancelled</option>
+          </select>
+        </div>
+        <div class="field">
+          <label for="edit-team">Team</label>
+          <select id="edit-team" x-model="projectForm.team_id">
+            <option value="">No team assigned</option>
+            <template x-for="t in teams" :key="t.team_id">
+              <option :value="t.team_id" x-text="t.team_name" :selected="t.team_id == projectForm.team_id"></option>
+            </template>
+          </select>
+        </div>
+      </div>
+      <div class="field">
+        <label for="edit-end">Estimated End Date</label>
+        <input id="edit-end" type="date" x-model="projectForm.estimated_end_date" />
+      </div>
+      <div class="modal-btns">
+        <button class="btn-sm ghost" @click="closeModal()">Cancel</button>
+        <button class="btn-sm" @click="saveProject()" :disabled="loading"
+          x-text="loading ? 'Saving...' : 'Save Changes'"></button>
+      </div>
+    </div>
+  </div>
+
   <!-- ── CREATE EMPLOYEE MODAL ── -->
   <div class="modal-bg" x-show="modal==='createEmployee'" x-cloak @click.self="closeModal()">
     <div class="modal">
@@ -2486,6 +2546,7 @@
         },
         newEmployee: { name: "", email: "", password: "", role: "employee" },
         newTeam: { team_name: "", manager_id: "" },
+        projectForm: {}, // the project open in the Edit dialog
         assignEmployee: null,
         assignTeamId: "",
         calDays: [],
@@ -2925,6 +2986,42 @@
             await this.loadAll();
           } else {
             this.toast(res.error, "error");
+          }
+        },
+
+        openEditProject(p) {
+          this.projectForm = {
+            project_id: p.project_id,
+            name: p.name,
+            description: p.description ?? "",
+            type: p.type ?? "",
+            priority: p.priority,
+            status: p.status,
+            team_id: p.team_id ?? "",
+            estimated_end_date: p.est_end_date ?? "",
+          };
+          this.modal = "editProject";
+        },
+
+        async saveProject() {
+          this.loading = true;
+          try {
+            const { project_id, ...fields } = this.projectForm;
+            const res = await api("/api/admin/projects/" + project_id, {
+              method: "PUT",
+              body: JSON.stringify(fields),
+            });
+            if (!res.success) {
+              this.toast(res.error, "error");
+              return;
+            }
+            this.toast("Project updated!", "success");
+            this.closeModal();
+            await this.loadAll();
+          } catch (err) {
+            this.toast("Network error", "error");
+          } finally {
+            this.loading = false;
           }
         },
 

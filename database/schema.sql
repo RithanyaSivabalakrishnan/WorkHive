@@ -162,7 +162,6 @@ CREATE TABLE projects (
   type          VARCHAR(80),
   priority      ENUM('low','medium','high','critical') NOT NULL DEFAULT 'medium',
   status        ENUM('active','on_hold','completed','cancelled') NOT NULL DEFAULT 'active',
-  progress      TINYINT      NOT NULL DEFAULT 0,   -- 0-100 percentage
   start_date    DATE,
   end_date      DATE,
   est_end_date  DATE,
