@@ -407,6 +407,16 @@ Before going to production:
 
 ---
 
+## Credits
+
+WorkHive started as a two-person project by [PaariKarthikeyan](https://github.com/PaariKarthikeyan) and [Rithanya Sivabalakrishnan](https://github.com/RithanyaSivabalakrishnan).
+
+- **Original implementation:** PaariKarthikeyan
+- **Database design and feature planning:** both
+- **Security, testing and reliability work (December 2026 onwards):** Rithanya Sivabalakrishnan
+
+---
+
 ## License
 
 MIT License — see `LICENSE` for details.
