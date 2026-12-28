@@ -149,14 +149,6 @@ router.post('/register', async (req, res) => {
         secondary_email || null, phone || null, two_factor_enabled ? 1 : 0]
     );
 
-    await conn.query(
-      `INSERT INTO analytics_summary
-         (tenant_id, total_projects, active_projects, total_tasks,
-          completed_tasks, pending_tasks, inprogress_tasks, total_teams, total_employees)
-       VALUES (?, 0,0,0,0,0,0,0,0)`,
-      [tenant_id]
-    );
-
     await conn.commit();
     res.status(201).json({
       success: true,

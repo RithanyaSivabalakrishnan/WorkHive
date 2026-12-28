@@ -191,7 +191,7 @@ mysql -u root -p --default-character-set=utf8mb4 saas_pm -e "source database/saa
 | `seed.sql` | Adds sample companies, users, projects and tasks |
 | `saas_pm_triggers.sql` | Adds triggers and stored procedures |
 
-Triggers go last because `seed.sql` fills in the dashboard totals itself; earlier, they would be counted twice. To reset your data, run all three again.
+Triggers go last because they would otherwise run for every sample row. To reset your data, run all three again.
 
 Sample login: `arun@techcorp.com` with password `password123` (development only).
 

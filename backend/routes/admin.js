@@ -473,7 +473,24 @@ try {
 router.get('/insights', async (req, res) => {
 try {
 const tid = req.user.tenant_id;
-const [[summary]] = await db.query('SELECT * FROM analytics_summary WHERE tenant_id=?', [tid]);
+// Counted from the real tables, so the numbers cannot drift away from the data
+const [[summary]] = await db.query(
+`SELECT pr.*, tk.*, tm.*, us.*
+FROM (SELECT COUNT(*) AS total_projects,
+             COUNT(IF(status = 'active', 1, NULL)) AS active_projects
+      FROM projects WHERE tenant_id = ?) pr
+CROSS JOIN (SELECT COUNT(*) AS total_tasks,
+                   COUNT(IF(t.status = 'completed', 1, NULL))   AS completed_tasks,
+                   COUNT(IF(t.status = 'pending', 1, NULL))     AS pending_tasks,
+                   COUNT(IF(t.status = 'in_progress', 1, NULL)) AS inprogress_tasks
+            FROM tasks t JOIN projects p ON t.project_id = p.project_id
+            WHERE p.tenant_id = ?) tk
+CROSS JOIN (SELECT COUNT(*) AS total_teams FROM teams WHERE tenant_id = ?) tm
+CROSS JOIN (SELECT COUNT(*) AS total_employees
+            FROM users u JOIN roles r ON u.role_id = r.role_id
+            WHERE u.tenant_id = ? AND r.name = 'employee' AND u.is_active = 1) us`,
+[tid, tid, tid, tid]
+);
 const [projectStats] = await db.query(
 `SELECT status, COUNT(*) AS count FROM projects WHERE tenant_id=? GROUP BY status`, [tid]
 );

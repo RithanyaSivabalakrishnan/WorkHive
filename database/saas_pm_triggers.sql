@@ -4,11 +4,13 @@
 -- Import AFTER all other SQL files have been imported.
 -- ============================================================
 
-DROP TRIGGER IF EXISTS trg_after_project_insert;
-DROP TRIGGER IF EXISTS trg_after_project_delete;
 DROP TRIGGER IF EXISTS trg_after_task_insert;
 DROP TRIGGER IF EXISTS trg_before_task_update;
 DROP TRIGGER IF EXISTS trg_after_task_update;
+
+-- Older versions kept dashboard totals with these. They are now counted live.
+DROP TRIGGER IF EXISTS trg_after_project_insert;
+DROP TRIGGER IF EXISTS trg_after_project_delete;
 DROP TRIGGER IF EXISTS trg_after_task_delete;
 
 DROP PROCEDURE IF EXISTS sp_create_project;
@@ -17,45 +19,7 @@ DROP PROCEDURE IF EXISTS sp_create_task;
 DELIMITER $$
 
 -- ============================================================
--- TRIGGER 1: After a project is inserted
--- ============================================================
-CREATE TRIGGER trg_after_project_insert
-AFTER INSERT ON projects
-FOR EACH ROW
-BEGIN
-  INSERT INTO analytics_summary (
-    tenant_id, total_projects, active_projects,
-    total_tasks, completed_tasks, pending_tasks, inprogress_tasks,
-    total_teams, total_employees
-  )
-  VALUES (
-    NEW.tenant_id, 1, IF(NEW.status = 'active', 1, 0),
-    0, 0, 0, 0, 0, 0
-  )
-  ON DUPLICATE KEY UPDATE
-    total_projects  = total_projects  + 1,
-    active_projects = active_projects + IF(NEW.status = 'active', 1, 0);
-
-  INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
-  VALUES (NEW.tenant_id, 'CREATE', 'project', NEW.project_id, NEW.tenant_id);
-END$$
-
--- ============================================================
--- TRIGGER 2: After a project is deleted
--- ============================================================
-CREATE TRIGGER trg_after_project_delete
-AFTER DELETE ON projects
-FOR EACH ROW
-BEGIN
-  UPDATE analytics_summary
-  SET
-    total_projects  = GREATEST(total_projects  - 1, 0),
-    active_projects = GREATEST(active_projects - IF(OLD.status = 'active', 1, 0), 0)
-  WHERE tenant_id = OLD.tenant_id;
-END$$
-
--- ============================================================
--- TRIGGER 3: After a task is inserted
+-- After a task is inserted: write the activity log
 -- ============================================================
 CREATE TRIGGER trg_after_task_insert
 AFTER INSERT ON tasks
@@ -64,29 +28,8 @@ BEGIN
   DECLARE v_tenant_id INT;
   SELECT tenant_id INTO v_tenant_id FROM projects WHERE project_id = NEW.project_id;
 
-  -- Write the log before the totals. The log's foreign key locks the tenants row, and
-  -- creating a project locks tenants first, then the totals. If two transactions take
-  -- the same locks in opposite orders, each can end up waiting for the other (deadlock).
   INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
   VALUES (v_tenant_id, 'CREATE', 'task', NEW.task_id, NEW.assigned_by);
-
-  INSERT INTO analytics_summary (
-    tenant_id, total_projects, active_projects,
-    total_tasks, completed_tasks, pending_tasks, inprogress_tasks,
-    total_teams, total_employees
-  )
-  VALUES (
-    v_tenant_id, 0, 0, 1,
-    IF(NEW.status = 'completed',   1, 0),
-    IF(NEW.status = 'pending',     1, 0),
-    IF(NEW.status = 'in_progress', 1, 0),
-    0, 0
-  )
-  ON DUPLICATE KEY UPDATE
-    total_tasks      = total_tasks      + 1,
-    completed_tasks  = completed_tasks  + IF(NEW.status = 'completed',   1, 0),
-    pending_tasks    = pending_tasks    + IF(NEW.status = 'pending',     1, 0),
-    inprogress_tasks = inprogress_tasks + IF(NEW.status = 'in_progress', 1, 0);
 END$$
 
 -- ============================================================
@@ -105,7 +48,7 @@ BEGIN
 END$$
 
 -- ============================================================
--- TRIGGER 4: After a task status changes
+-- After a task is completed: write the activity log
 -- ============================================================
 CREATE TRIGGER trg_after_task_update
 AFTER UPDATE ON tasks
@@ -116,44 +59,11 @@ BEGIN
   IF OLD.status != NEW.status THEN
     SELECT tenant_id INTO v_tenant_id FROM projects WHERE project_id = NEW.project_id;
 
-    -- Log first, totals second: same lock order as trg_after_task_insert
     IF NEW.status = 'completed' THEN
       INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
       VALUES (v_tenant_id, 'COMPLETE', 'task', NEW.task_id, NEW.assigned_to);
     END IF;
-
-    UPDATE analytics_summary
-    SET
-      completed_tasks  = completed_tasks
-        + IF(NEW.status = 'completed',   1, 0)
-        - IF(OLD.status = 'completed',   1, 0),
-      pending_tasks    = pending_tasks
-        + IF(NEW.status = 'pending',     1, 0)
-        - IF(OLD.status = 'pending',     1, 0),
-      inprogress_tasks = inprogress_tasks
-        + IF(NEW.status = 'in_progress', 1, 0)
-        - IF(OLD.status = 'in_progress', 1, 0)
-    WHERE tenant_id = v_tenant_id;
   END IF;
-END$$
-
--- ============================================================
--- TRIGGER 5: After a task is deleted
--- ============================================================
-CREATE TRIGGER trg_after_task_delete
-AFTER DELETE ON tasks
-FOR EACH ROW
-BEGIN
-  DECLARE v_tenant_id INT;
-  SELECT tenant_id INTO v_tenant_id FROM projects WHERE project_id = OLD.project_id;
-
-  UPDATE analytics_summary
-  SET
-    total_tasks      = GREATEST(total_tasks      - 1, 0),
-    completed_tasks  = GREATEST(completed_tasks  - IF(OLD.status = 'completed',   1, 0), 0),
-    pending_tasks    = GREATEST(pending_tasks    - IF(OLD.status = 'pending',     1, 0), 0),
-    inprogress_tasks = GREATEST(inprogress_tasks - IF(OLD.status = 'in_progress', 1, 0), 0)
-  WHERE tenant_id = v_tenant_id;
 END$$
 
 -- ============================================================
@@ -215,11 +125,15 @@ BEGIN
       END IF;
     END IF;
 
-    -- 3. Insert project (triggers fire here automatically)
+    -- 3. Insert the project
     INSERT INTO projects (tenant_id, name, description, type, priority, est_end_date, team_id)
     VALUES (p_tenant_id, p_name, p_description, p_type, p_priority, p_est_end_date, p_team_id);
 
     SET p_project_id = LAST_INSERT_ID();
+
+    -- Logged here, not in a trigger, because only the procedure knows who is asking
+    INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
+    VALUES (p_tenant_id, 'CREATE', 'project', p_project_id, p_created_by);
 
     -- 4. Notify manager
     IF p_team_id IS NOT NULL THEN

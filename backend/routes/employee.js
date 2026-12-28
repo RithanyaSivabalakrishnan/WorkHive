@@ -1,7 +1,7 @@
 // backend/routes/employee.js
 // All routes require: auth + rbac('employee')
 // Schema fixes: CONCAT names, employee_id in team_members, employee_id/manager_id in queries
-// NOTE: DB triggers now auto-update analytics_summary + activity_logs on task status changes.
+// NOTE: DB triggers write activity_logs and completed_at on task status changes.
 
 const express = require('express');
 const db = require('../db');
@@ -52,7 +52,7 @@ res.status(500).json({ success: false, error: 'Failed to fetch task.' });
 });
 
 // ── PUT /api/employee/tasks/:id/status ───────────────────────────────────────
-// DB trigger trg_after_task_update auto-updates analytics_summary + activity_logs.
+// DB triggers write activity_logs and completed_at.
 // We add a notification to the manager when a task is completed.
 router.put('/tasks/:id/status', async (req, res) => {
 const { status } = req.body;

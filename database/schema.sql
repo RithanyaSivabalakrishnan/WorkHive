@@ -372,24 +372,6 @@ CREATE TABLE monthly_reports (
 ) ENGINE=InnoDB;
 
 
--- ══════════════════════════════════════════════
---  18. ANALYTICS_SUMMARY (ETL target)
--- ══════════════════════════════════════════════
-CREATE TABLE analytics_summary (
-  tenant_id         INT  NOT NULL PRIMARY KEY,
-  total_projects    INT  NOT NULL DEFAULT 0,
-  active_projects   INT  NOT NULL DEFAULT 0,
-  total_tasks       INT  NOT NULL DEFAULT 0,
-  completed_tasks   INT  NOT NULL DEFAULT 0,
-  pending_tasks     INT  NOT NULL DEFAULT 0,
-  inprogress_tasks  INT  NOT NULL DEFAULT 0,
-  total_teams       INT  NOT NULL DEFAULT 0,
-  total_employees   INT  NOT NULL DEFAULT 0,
-  updated_at        TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-
-  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id) ON DELETE CASCADE
-) ENGINE=InnoDB;
-
 CREATE TABLE IF NOT EXISTS team_messages (
   message_id   INT           AUTO_INCREMENT PRIMARY KEY,
   team_id      INT           NOT NULL,
@@ -476,5 +458,5 @@ CREATE TABLE leave_requests (
 ) ENGINE=InnoDB;
 
 
--- Verify all 24 tables
+-- Verify all 23 tables
 SHOW TABLES;

@@ -43,7 +43,6 @@ async function theirData() {
     'SELECT n.* FROM notifications n JOIN users u USING (user_id) WHERE u.tenant_id = 2 ORDER BY n.id',
     'SELECT m.* FROM team_messages m JOIN teams t USING (team_id) WHERE t.tenant_id = 2 ORDER BY message_id',
     'SELECT * FROM billing_summary WHERE tenant_id = 2 ORDER BY id',
-    'SELECT * FROM analytics_summary WHERE tenant_id = 2',
   ];
   const results = await Promise.all(queries.map((sql) => db.query(sql)));
   return JSON.stringify(results.map(([rows]) => rows));

@@ -15,7 +15,6 @@ TRUNCATE TABLE attendance;
 TRUNCATE TABLE monthly_reports;
 TRUNCATE TABLE tenant_metrics;
 TRUNCATE TABLE user_performance_metrics;
-TRUNCATE TABLE analytics_summary;
 TRUNCATE TABLE activity_logs;
 TRUNCATE TABLE notifications;
 TRUNCATE TABLE team_messages;
@@ -409,25 +408,7 @@ INSERT INTO monthly_reports (tenant_id, month, total_tasks, active_projects, com
 
 
 -- ══════════════════════════════════════════
---  17. ANALYTICS SUMMARY
--- ══════════════════════════════════════════
--- Counted from the rows above, so the totals always match the sample data
-INSERT INTO analytics_summary (tenant_id, total_projects, active_projects, total_tasks, completed_tasks, pending_tasks, inprogress_tasks, total_teams, total_employees)
-SELECT
-  t.tenant_id,
-  (SELECT COUNT(*) FROM projects p WHERE p.tenant_id = t.tenant_id),
-  (SELECT COUNT(*) FROM projects p WHERE p.tenant_id = t.tenant_id AND p.status = 'active'),
-  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id),
-  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'completed'),
-  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'pending'),
-  (SELECT COUNT(*) FROM tasks k JOIN projects p ON k.project_id = p.project_id WHERE p.tenant_id = t.tenant_id AND k.status = 'in_progress'),
-  (SELECT COUNT(*) FROM teams m WHERE m.tenant_id = t.tenant_id),
-  (SELECT COUNT(*) FROM users u WHERE u.tenant_id = t.tenant_id AND u.role_id = 3)
-FROM tenants t;
-
-
--- ══════════════════════════════════════════
---  18. ATTENDANCE (March 2026 records)
+--  17. ATTENDANCE (March 2026 records)
 -- ══════════════════════════════════════════
 INSERT INTO attendance (user_id, tenant_id, date, clock_in, clock_out, status, notes) VALUES
 -- TechCorp (tenant 1) — Raj, Priya, Suresh
