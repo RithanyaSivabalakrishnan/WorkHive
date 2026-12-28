@@ -2695,12 +2695,12 @@
           try {
             const res = await api('/api/admin/attendance/check-in', { method: 'POST' });
             if (res.success) {
-              this.showToast('Checked in successfully', 'success');
+              this.toast('Checked in successfully', 'success');
             } else {
-              this.showToast(res.error || 'Failed to check in', 'error');
+              this.toast(res.error || 'Failed to check in', 'error');
             }
           } catch (err) {
-            this.showToast('Network error', 'error');
+            this.toast('Network error', 'error');
           } finally {
             this.checkingIn = false;
             await this.refreshPersonalAttendance();
@@ -2713,12 +2713,12 @@
           try {
             const res = await api('/api/admin/attendance/check-out', { method: 'PUT' });
             if (res.success) {
-              this.showToast('Checked out successfully', 'success');
+              this.toast('Checked out successfully', 'success');
             } else {
-              this.showToast(res.error || 'Failed to check out', 'error');
+              this.toast(res.error || 'Failed to check out', 'error');
             }
           } catch (err) {
-            this.showToast('Network error', 'error');
+            this.toast('Network error', 'error');
           } finally {
             this.checkingOut = false;
             await this.refreshPersonalAttendance();
@@ -2866,12 +2866,12 @@
 
             this.showUpgradeModal = false;
             this.selectedPlan = null;
-            this.showToast(
+            this.toast(
               `Plan updated to ${this.subscription.plan}!`,
-              true,
+              "success"
             );
           } catch (err) {
-            this.showToast(err.message || "Failed to update plan.", false);
+            this.toast(err.message || "Failed to update plan.", "error");
           } finally {
             this.upgradeLoading = false;
           }
