@@ -1,9 +1,8 @@
 const express = require('express');
 const router = express.Router();
 const db = require('../db');
-const authMiddleware = require('../middleware/auth');
 
-router.use(authMiddleware);
+// The login check is in app.js, where this router is attached
 
 // GET /api/notifications - Get all notifications for user
 router.get('/', async (req, res) => {

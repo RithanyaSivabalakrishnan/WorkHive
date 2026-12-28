@@ -63,6 +63,7 @@ CREATE TABLE users (
   notification_sms   TINYINT(1)  NOT NULL DEFAULT 0,
   theme_preference   VARCHAR(10) NOT NULL DEFAULT 'system',
   is_active     TINYINT(1)    NOT NULL DEFAULT 1,
+  token_version INT           NOT NULL DEFAULT 0,   -- raised to end all of the user's sessions
   created_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at    TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
 

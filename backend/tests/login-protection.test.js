@@ -160,7 +160,7 @@ describe('login codes (2FA)', () => {
     const { challenge } = await startLogin();
     for (const path of ['/api/employee/tasks', '/api/profile', '/api/notifications']) {
       const res = await request(app).get(path).set('Authorization', `Bearer ${challenge}`);
-      expect(res.status).toBe(403);
+      expect(res.status).toBe(401);
     }
   });
 

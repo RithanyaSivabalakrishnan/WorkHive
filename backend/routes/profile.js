@@ -3,8 +3,8 @@ const router   = express.Router();
 const db       = require('../db');
 const bcrypt   = require('bcryptjs');
 const nodemailer = require('nodemailer');
-const authMiddleware = require('../middleware/auth');
 const { createCode, useCode } = require('../services/codes');
+const { createLoginToken } = require('../services/tokens');
 const { passwordChangeLimit } = require('../middleware/rateLimit');
 
 const transporter = nodemailer.createTransport({
@@ -17,8 +17,7 @@ const transporter = nodemailer.createTransport({
   }
 });
 
-// All routes require authentication
-router.use(authMiddleware);
+// The login check is in app.js, where this router is attached
 
 // ── GET /api/profile ──────────────────────────────────────────
 router.get('/', async (req, res) => {
@@ -190,8 +189,17 @@ router.put('/password', passwordChangeLimit, async (req, res) => {
     if (!valid) return res.status(400).json({ success: false, error: 'Current password is incorrect.' });
 
     const hash = await bcrypt.hash(new_password, 12);
-    await db.query('UPDATE users SET password_hash=? WHERE user_id=?', [hash, req.user.user_id]);
-    res.json({ success: true, message: 'Password changed successfully.' });
+    // Raising token_version ends every session. This one continues with a new token.
+    await db.query(
+      'UPDATE users SET password_hash=?, token_version=token_version+1 WHERE user_id=?',
+      [hash, req.user.user_id]
+    );
+    const [[{ token_version }]] = await db.query('SELECT token_version FROM users WHERE user_id=?', [req.user.user_id]);
+    res.json({
+      success: true,
+      message: 'Password changed. Other devices have been signed out.',
+      data: { token: createLoginToken({ ...req.user, token_version }) }
+    });
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, error: 'Failed to change password.' });

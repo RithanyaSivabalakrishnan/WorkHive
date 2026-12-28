@@ -3,15 +3,12 @@
 const express = require('express');
 const router  = express.Router();          // ← THIS was missing
 const db      = require('../db');
-const authenticateToken = require('../middleware/auth');
 const checkSubscription      = require('../middleware/checkSubscription');
 
 // ADD THESE to diagnose:
-console.log('authenticateToken:', typeof authenticateToken);
-console.log('checkSubscription:', typeof checkSubscription);
 
 // GET /api/subscription/status
-router.get('/status', authenticateToken, checkSubscription, (req, res) => {
+router.get('/status', checkSubscription, (req, res) => {
   res.json({
     success: true,
     data: req.subscription
@@ -19,7 +16,7 @@ router.get('/status', authenticateToken, checkSubscription, (req, res) => {
 });
 
 // POST /api/subscription/renew
-router.post('/renew', authenticateToken, async (req, res) => {
+router.post('/renew', async (req, res) => {
   if (req.user.role !== 'admin') {
     return res.status(403).json({ success: false, error: 'Admin access required.' });
   }

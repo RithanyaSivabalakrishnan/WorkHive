@@ -37,13 +37,13 @@ describe('token checks', () => {
   test('a token signed with another secret is rejected', async () => {
     const forged = jwt.sign({ user_id: 1, tenant_id: 1, role: 'admin' }, 'wrong-secret');
     const res = await get(PAGES.admin, forged);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401);
   });
 
   test('an expired token is rejected', async () => {
     const expired = jwt.sign({ user_id: 1, tenant_id: 1, role: 'admin' }, process.env.JWT_SECRET, { expiresIn: -1 });
     const res = await get(PAGES.admin, expired);
-    expect(res.status).toBe(403);
+    expect(res.status).toBe(401); // the dashboards go to the login page on 401 only
     expect(res.body.error).toMatch(/expired/i);
   });
 });

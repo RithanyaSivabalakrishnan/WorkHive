@@ -14,6 +14,7 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const db = require('../db');
 const { createCode, useCode } = require('../services/codes');
+const { createLoginToken } = require('../services/tokens');
 const { loginLimits, codeLimit, sendCodeLimit } = require('../middleware/rateLimit');
 const router = express.Router();
 
@@ -278,7 +279,11 @@ router.post('/reset-password', codeLimit, async (req, res) => {
 
     const password_hash = await bcrypt.hash(new_password, 12);
 
-    await db.query('UPDATE users SET password_hash=? WHERE user_id=?', [password_hash, user.user_id]);
+    // Raising token_version signs out everyone using the account, including a thief
+    await db.query(
+      'UPDATE users SET password_hash=?, token_version=token_version+1 WHERE user_id=?',
+      [password_hash, user.user_id]
+    );
 
     res.json({ success: true, message: 'Password reset successfully. You can now log in.' });
   } catch (err) {
@@ -313,7 +318,7 @@ router.post('/verify-2fa', codeLimit, async (req, res) => {
     if (!(await useCode(userId, 'login', otp))) return refuse();
 
     const [[user]] = await db.query(
-      `SELECT u.user_id, u.tenant_id, CONCAT(u.first_name,' ',u.last_name) AS name, u.email,
+      `SELECT u.user_id, u.tenant_id, u.token_version, CONCAT(u.first_name,' ',u.last_name) AS name, u.email,
               r.name AS role, t.name AS org_name, t.plan
        FROM users u
        JOIN roles r ON u.role_id = r.role_id
@@ -324,11 +329,7 @@ router.post('/verify-2fa', codeLimit, async (req, res) => {
     if (!user) return refuse();
 
     // Issue JWT — user is now fully authenticated
-    const token = jwt.sign(
-      { user_id: user.user_id, tenant_id: user.tenant_id, role: user.role, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-    );
+    const token = createLoginToken(user);
 
     // Optional: send login alert email — wrapped in try/catch so it never crashes the route
     try {
@@ -380,7 +381,7 @@ router.post('/login', loginLimits, async (req, res) => {
   try {
     const [[user]] = await db.query(
       `SELECT u.user_id, u.email, u.password_hash, u.two_factor_enabled,
-              u.secondary_email, u.phone, u.is_active, u.tenant_id,
+              u.secondary_email, u.phone, u.is_active, u.tenant_id, u.token_version,
               CONCAT(u.first_name,' ',u.last_name) AS name,
               r.name AS role, t.name AS org_name, t.plan
        FROM users u
@@ -447,11 +448,7 @@ router.post('/login', loginLimits, async (req, res) => {
     // ── END 2FA CHECK ──────────────────────────────────────────
 
     // 2FA not enabled — issue JWT immediately
-    const token = jwt.sign(
-      { user_id: user.user_id, tenant_id: user.tenant_id, role: user.role, email: user.email },
-      process.env.JWT_SECRET,
-      { expiresIn: process.env.JWT_EXPIRES_IN || '7d' }
-    );
+    const token = createLoginToken(user);
 
     res.json({
       success: true,

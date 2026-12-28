@@ -1893,6 +1893,10 @@
               const res = await fetch("http://localhost:3000/api/profile", {
                 headers: { Authorization: `Bearer ${token}` },
               });
+              if (res.status === 401) {
+                location.href = "../login.html";
+                return;
+              }
               const data = await res.json();
               if (!data.success) throw new Error(data.error);
               this.profile = data.data;
@@ -2060,6 +2064,7 @@
               );
               const data = await res.json();
               if (!data.success) throw new Error(data.error);
+              localStorage.setItem("token", data.data.token); // the old one has stopped working
               this.success = data.message;
               this.pwdForm = {
                 current_password: "",
