@@ -7,6 +7,7 @@ const db = require('../db');
 const router = express.Router();
 const { PROGRESS_SQL, isAfterProjectEnd } = require('../services/projects');
 const { projectInTenant } = require('../services/ownership');
+const { getTeamAttendance } = require('../services/attendance');
 
 // ── GET /api/manager/projects ────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -349,129 +350,13 @@ router.get('/insights', async (req, res) => {
   }
 });
 
-// ── GET /api/manager/attendance/today ────────────────────────────────────────
-router.get('/attendance/today', async (req, res) => {
-  try {
-    const [[attendance]] = await db.query(
-      `SELECT * FROM attendance WHERE user_id=? AND date=CURDATE()`,
-      [req.user.user_id]
-    );
-    res.json({ success: true, data: attendance || null });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to fetch attendance.' });
-  }
-});
-
-// ── GET /api/manager/attendance/history ──────────────────────────────────────
-router.get('/attendance/history', async (req, res) => {
-  try {
-    const [history] = await db.query(
-      `SELECT date, clock_in, clock_out, status FROM attendance WHERE user_id=? ORDER BY date DESC LIMIT 7`,
-      [req.user.user_id]
-    );
-    res.json({ success: true, data: history });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to fetch history.' });
-  }
-});
-
 // ── GET /api/manager/team/attendance ─────────────────────────────────────────
 router.get('/team/attendance', async (req, res) => {
   try {
-    const [[team]] = await db.query(
-      'SELECT team_id FROM teams WHERE manager_id=? AND tenant_id=?',
-      [req.user.user_id, req.user.tenant_id]
-    );
-    if (!team) return res.json({ success: true, data: [] });
-
-    const period = req.query.period || 'today';
-    let dateFilter = 'a.date = CURDATE()';
-    if (period === '7days') dateFilter = 'a.date >= DATE_SUB(CURDATE(), INTERVAL 7 DAY) AND a.date <= CURDATE()';
-    if (period === '30days') dateFilter = 'a.date >= DATE_SUB(CURDATE(), INTERVAL 30 DAY) AND a.date <= CURDATE()';
-
-    // Fetch team members mapped with their attendance logs
-    const [members] = await db.query(
-      `SELECT u.user_id, CONCAT(u.first_name, ' ', u.last_name) AS name, u.email,
-              a.date, a.clock_in, a.clock_out, a.status
-       FROM team_members tm
-       JOIN users u ON tm.employee_id = u.user_id
-       LEFT JOIN attendance a ON a.user_id = u.user_id AND ${dateFilter}
-       WHERE tm.team_id = ?
-       ORDER BY a.date DESC, u.first_name ASC`,
-       [team.team_id]
-    );
-    res.json({ success: true, data: members });
+    res.json({ success: true, data: await getTeamAttendance(req.user, req.query.period) });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, error: 'Failed.' });
-  }
-});
-
-// ── POST /api/manager/attendance/check-in ────────────────────────────────────
-router.post('/attendance/check-in', async (req, res) => {
-  try {
-    const [[existing]] = await db.query(
-      `SELECT clock_in FROM attendance WHERE user_id=? AND date=CURDATE()`,
-      [req.user.user_id]
-    );
-    if (existing) return res.status(400).json({ success: false, error: 'Already checked in today.' });
-
-    await db.query(
-      `INSERT INTO attendance (user_id, tenant_id, date, clock_in, status)
-       VALUES (?, ?, CURDATE(), NOW(), 'present')`,
-      [req.user.user_id, req.user.tenant_id]
-    );
-    res.json({ success: true, message: 'Checked in successfully.' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to check in.' });
-  }
-});
-
-// ── PUT /api/manager/attendance/check-out ────────────────────────────────────
-router.put('/attendance/check-out', async (req, res) => {
-  try {
-    const [[attendance]] = await db.query(
-      `SELECT clock_in, clock_out FROM attendance WHERE user_id=? AND date=CURDATE()`,
-      [req.user.user_id]
-    );
-    if (!attendance) return res.status(400).json({ success: false, error: 'No check-in record found for today.' });
-    if (attendance.clock_out) return res.status(400).json({ success: false, error: 'Already checked out today.' });
-
-    await db.query(
-      `UPDATE attendance SET clock_out=NOW() WHERE user_id=? AND date=CURDATE()`,
-      [req.user.user_id]
-    );
-    res.json({ success: true, message: 'Checked out successfully.' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to check out.' });
-  }
-});
-
-// ── DELETE /api/manager/attendance/today ─────────────────────────────────────
-router.delete('/attendance/today', async (req, res) => {
-  try {
-    const [result] = await db.query(
-      `DELETE FROM attendance WHERE user_id=? AND date=CURDATE() AND clock_out IS NULL`,
-      [req.user.user_id]
-    );
-    if (result.affectedRows === 0) return res.status(400).json({ success: false, error: 'Cannot undo.' });
-    res.json({ success: true, message: 'Check-in undone.' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to undo check-in.' });
-  }
-});
-
-// ── PUT /api/manager/attendance/undo-check-out ───────────────────────────────
-router.put('/attendance/undo-check-out', async (req, res) => {
-  try {
-    const [result] = await db.query(
-      `UPDATE attendance SET clock_out=NULL WHERE user_id=? AND date=CURDATE()`,
-      [req.user.user_id]
-    );
-    if (result.affectedRows === 0) return res.status(400).json({ success: false, error: 'Cannot undo check-out.' });
-    res.json({ success: true, message: 'Checkout undone.' });
-  } catch (err) {
-    res.status(500).json({ success: false, error: 'Failed to undo check-out.' });
+    res.status(500).json({ success: false, error: 'Failed to fetch team attendance.' });
   }
 });
 

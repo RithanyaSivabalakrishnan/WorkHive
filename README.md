@@ -280,14 +280,16 @@ The first registered account automatically becomes **Admin**.
 
 | Method | Endpoint | Role |
 |--------|----------|------|
-| `POST` | `/api/attendance/clock-in` | Employee, Manager |
-| `POST` | `/api/attendance/clock-out` | Employee, Manager |
-| `GET` | `/api/attendance/my` | All roles |
-| `GET` | `/api/attendance/team` | Manager, Admin |
-| `GET` | `/api/attendance/all` | Admin |
-| `POST` | `/api/attendance/leave-request` | Employee, Manager |
-| `PATCH` | `/api/attendance/leave-request/:id` | Manager, Admin |
-| `GET` | `/api/attendance/pending-leaves` | Manager, Admin |
+| `GET` | `/api/{role}/attendance/today` | All roles |
+| `GET` | `/api/{role}/attendance/history` | All roles (last 7 records) |
+| `POST` | `/api/{role}/attendance/check-in` | All roles |
+| `PUT` | `/api/{role}/attendance/check-out` | All roles |
+| `DELETE` | `/api/{role}/attendance/today` | All roles (undo check-in) |
+| `PUT` | `/api/{role}/attendance/undo-check-out` | All roles |
+| `GET` | `/api/manager/team/attendance?period=` | Manager |
+| `GET` | `/api/admin/employees/attendance?period=` | Admin |
+
+`{role}` is `admin`, `manager` or `employee`. `period` is `today`, `7days` or `30days`.
 
 ### Admin (Admin JWT required)
 

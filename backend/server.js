@@ -8,6 +8,7 @@
 const cron = require('node-cron');
 const app = require('./app'); // Also loads .env
 const db = require('./db');
+const { checkOutEveryone } = require('./services/attendance');
 
 const PORT = process.env.PORT || 3000;
 
@@ -77,12 +78,7 @@ cron.schedule('0 0 1 * *', async () => {
 cron.schedule('59 23 * * *', async () => {
   console.log('⏰ Running daily auto check-out job...');
   try {
-    const [result] = await db.query(
-      `UPDATE attendance 
-       SET clock_out = CONCAT(CURDATE(), ' 23:59:59') 
-       WHERE clock_out IS NULL AND date = CURDATE()`
-    );
-    console.log(`✅ Auto check-out complete. Updated ${result.affectedRows} users.`);
+    console.log(`✅ Auto check-out complete. Updated ${await checkOutEveryone()} users.`);
   } catch (err) {
     console.error('❌ Auto check-out cron error:', err);
   }

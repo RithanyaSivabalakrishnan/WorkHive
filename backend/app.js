@@ -20,6 +20,7 @@ const authRoutes = require('./routes/auth');
 const adminRoutes = require('./routes/admin');
 const managerRoutes = require('./routes/manager');
 const employeeRoutes = require('./routes/employee');
+const attendanceRoutes = require('./routes/attendance');
 const profileRoutes = require('./routes/profile');
 const subscriptionRoutes = require('./routes/subscription');
 const notificationRoutes = require('./routes/notifications');
@@ -73,6 +74,11 @@ app.use('/api/notifications', companyUser, notificationRoutes);
 // POST /api/auth/register  → Create tenant + admin
 // POST /api/auth/login     → Login, returns JWT
 app.use('/api/auth', authRoutes);
+
+// ── Protected: a user's own attendance, at the same address under each role ──
+for (const role of ['admin', 'manager', 'employee']) {
+  app.use(`/api/${role}/attendance`, auth, rbac(role), attendanceRoutes);
+}
 
 // ── Protected: Admin only ─────────────────────────
 // auth    → Verifies JWT token
