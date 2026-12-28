@@ -9,7 +9,6 @@ const THEIRS = { project: 5, team: 3, manager: 10, employee: 12, task: 13 };
 
 const tokens = {};
 let theirMessage;
-let theirBill;
 let ourFreeManager;
 
 beforeAll(async () => {
@@ -20,8 +19,6 @@ beforeAll(async () => {
     [THEIRS.team, THEIRS.employee]
   );
   theirMessage = message.insertId;
-  const [[bill]] = await db.query("SELECT id FROM billing_summary WHERE tenant_id = 2 LIMIT 1");
-  theirBill = bill.id;
   const [manager] = await db.query(
     "INSERT INTO users (tenant_id, role_id, first_name, last_name, email, password_hash) VALUES (1, 2, 'New', 'Manager', 'new.manager@techcorp.com', 'x')"
   );
@@ -63,7 +60,6 @@ describe("another company's data cannot be changed", () => {
     ['remove a member from their team', 'admin', 'delete', () => `/admin/teams/${THEIRS.team}/members/${THEIRS.employee}`, () => ({}), 404],
     ['create a task in their project (admin)', 'admin', 'post', () => '/admin/tasks', () => ({ project_id: THEIRS.project, name: 'x' }), 400],
     ['assign a new task to their employee', 'admin', 'post', () => '/admin/tasks', () => ({ project_id: OURS.project, name: 'x', assigned_to: THEIRS.employee }), 400],
-    ['pay a bill', 'admin', 'patch', () => `/admin/billing/${theirBill}/pay`, () => ({}), 404],
     ['create a task in their project (manager)', 'manager', 'post', () => '/manager/tasks', () => ({ project_id: THEIRS.project, title: 'x' }), 400],
     ['edit a task', 'manager', 'put', () => `/manager/tasks/${THEIRS.task}`, () => ({ title: 'x', priority: 'low', status: 'pending' }), 404],
     ['delete a task', 'manager', 'delete', () => `/manager/tasks/${THEIRS.task}`, () => ({}), 404],

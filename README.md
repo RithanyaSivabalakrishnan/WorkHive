@@ -17,7 +17,7 @@
 - **Leave Management** — Request, approve, and reject leaves
 - **Project & Task Management** — Assign and track work
 - **Notifications** — Real-time alerts
-- **Subscription Billing** — Plan upgrades and management
+- **Subscription Billing** — Plans start when their bill is paid. The platform owner confirms payments; no payment provider is connected yet
 - **Analytics** — Activity logs, metrics, monthly reports
 
 ---
@@ -307,7 +307,11 @@ The first registered account automatically becomes **Admin**.
 |--------|----------|-------------|
 | `GET` | `/api/profile` | Get own profile |
 | `PATCH` | `/api/profile` | Update own profile |
-| `GET` | `/api/subscription` | Get current plan |
+| `GET` | `/api/subscription/status` | Plan, end date and whether it has expired |
+| `GET` | `/api/admin/subscription` | Plan, limits, bills and prices (admin) |
+| `PUT` | `/api/admin/subscription` | Choose a plan: Free starts at once, a paid plan creates a bill (admin) |
+| `GET` | `/api/owner/bills` | Bills waiting for payment (owner) |
+| `POST` | `/api/owner/bills/:id/paid` | Confirm a payment, which starts the plan (owner) |
 
 ---
 

@@ -8,6 +8,7 @@ const db      = require('../db');
 const auth    = require('../middleware/auth');
 const rbac    = require('../middleware/rbac');
 const { ownerLoginLimits } = require('../middleware/rateLimit');
+const { listUnpaidBills, markBillPaid } = require('../services/billing');
 const router  = express.Router();
 const { PROGRESS_SQL } = require('../services/projects');
 
@@ -51,9 +52,10 @@ router.get('/organisations', async (req, res) => {
          COUNT(DISTINCT p.project_id) AS total_projects,
          COUNT(DISTINCT tk.task_id)   AS total_tasks,
          COUNT(DISTINCT tm.team_id)   AS total_teams,
-         ANY_VALUE(s.subscription_status) AS subscription_status,
-         ANY_VALUE(s.current_period_end)  AS current_period_end,
-         ANY_VALUE(b.total_due)           AS last_billing
+         t.billing_cycle,
+         t.subscription_end,
+         (SELECT COALESCE(SUM(b.total_due), 0) FROM billing_summary b
+          WHERE b.tenant_id = t.tenant_id AND b.status = 'paid') AS total_paid
        FROM tenants t
        LEFT JOIN users u
               ON u.tenant_id = t.tenant_id
@@ -63,11 +65,7 @@ router.get('/organisations', async (req, res) => {
               ON tk.project_id = p.project_id
        LEFT JOIN teams tm
               ON tm.tenant_id = t.tenant_id
-       LEFT JOIN subscriptions s
-              ON s.tenant_id = t.tenant_id AND s.is_active = 1
-       LEFT JOIN billing_summary b
-              ON b.tenant_id = t.tenant_id
-       GROUP BY t.tenant_id, t.name, t.plan, t.created_at
+       GROUP BY t.tenant_id
        ORDER BY t.created_at DESC`
     );
 
@@ -90,6 +88,29 @@ router.get('/organisations', async (req, res) => {
   } catch (err) {
     console.error(err);
     res.status(500).json({ success: false, error: 'Failed to fetch organisations.' });
+  }
+});
+
+// GET /api/owner/bills — bills waiting for payment, oldest first
+router.get('/bills', async (req, res) => {
+  try {
+    res.json({ success: true, data: await listUnpaidBills() });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to fetch bills.' });
+  }
+});
+
+// POST /api/owner/bills/:id/paid — confirm a payment, which starts or extends the plan
+router.post('/bills/:id/paid', async (req, res) => {
+  try {
+    const { error } = await markBillPaid(req.params.id);
+    if (error === 'not_found') return res.status(404).json({ success: false, error: 'Bill not found.' });
+    if (error) return res.status(409).json({ success: false, error: 'This bill was already paid or cancelled.' });
+    res.json({ success: true, message: 'Payment recorded.' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to record the payment.' });
   }
 });
 

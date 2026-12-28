@@ -1101,7 +1101,7 @@
 </style>
 </head>
 
-<body x-data="adminApp()" @keydown.escape="closeModal()">
+<body x-data="adminApp()" @keydown.escape="closeModal()" @open-plans.window="tab = 'billing'; showUpgradeModal = true">
 
   <!-- ══ 3D Particle Network Background ══ -->
   <canvas id="bg-canvas"></canvas>
@@ -1162,7 +1162,6 @@
   })();
   </script>
 
-  <div id="sub-banner"></div>
   <!-- ── SIDEBAR ── -->
   <aside class="sidebar">
     <a href="#" class="sb-logo">
@@ -1899,8 +1898,8 @@
                           color: var(--txt);
                           text-transform: capitalize;
                         " x-text="subscription?.plan ?? 'free'"></span>
-                    <span class="badge" :class="subscription?.plan === 'free' ? 'badge-pending' : 'badge-completed'"
-                      x-text="subscription?.plan === 'free' ? 'Free' : 'Active'"></span>
+                    <span class="badge" :class="subscription?.plan === 'free' || subscription?.expired ? 'badge-pending' : 'badge-completed'"
+                      x-text="subscription?.plan === 'free' ? 'Free' : (subscription?.expired ? 'Expired' : 'Active')"></span>
                   </div>
                   <!-- Expiry date if available -->
                   <div x-show="subscription?.subscription_end" style="
@@ -1908,19 +1907,20 @@
                         color: var(--txtm);
                         margin-top: var(--sp1);
                       ">
-                    Renews / Expires:
+                    <span x-text="subscription?.expired ? 'Ended:' : 'Active until:'"></span>
                     <span style="font-weight: 600; color: var(--txt)"
                       x-text="subscription?.subscription_end ? new Date(subscription.subscription_end).toLocaleDateString('en-IN', {day:'numeric', month:'short', year:'numeric'}) : '—'">
                     </span>
                   </div>
-                  <div x-show="subscription?.plan === 'free'" style="
+                  <div x-show="subscription?.plan === 'free' || subscription?.expired" style="
                         font-size: var(--text-xs);
                         color: var(--warn);
                         margin-top: var(--sp1);
                         font-weight: 600;
                       ">
-                    ⚠ Limited to 3 users &amp; 5 projects. Upgrade to unlock
-                    more.
+                    ⚠ Limited to <span x-text="subscription?.limits?.users"></span> users &amp;
+                    <span x-text="subscription?.limits?.projects"></span> projects.
+                    <span x-text="subscription?.expired ? 'Renew to add more. Your data is safe.' : 'Upgrade to unlock more.'"></span>
                   </div>
                 </div>
               </div>
@@ -1939,7 +1939,7 @@
                   <span x-text="subscription?.plan === 'free' ? '⬆ Upgrade Plan' : '🔄 Renew / Change Plan'"></span>
                 </button>
                 <div style="font-size: var(--text-xs); color: var(--txtm)"
-                  x-text="subscription?.plan === 'free' ? 'Start with Pro from ₹299/mo' : 'Manage your subscription'">
+                  x-text="subscription?.plan === 'free' ? 'Start with Pro from ' + planPrice('pro', 'monthly') + '/mo' : 'Manage your subscription'">
                 </div>
               </div>
             </div>
@@ -1955,10 +1955,9 @@
               <table>
                 <thead>
                   <tr>
+                    <th>Bill</th>
                     <th>Start Date</th>
                     <th>End Date</th>
-                    <th>Base</th>
-                    <th>Usage</th>
                     <th>Total</th>
                     <th>Status</th>
                   </tr>
@@ -1966,10 +1965,9 @@
                 <tbody>
                   <template x-for="b in billingHistory" :key="b.id">
                     <tr>
-                      <td x-text="b.period_start ? formatDate(b.period_start) : b.billing_period"></td>
-                      <td x-text="b.period_end ? formatDate(b.period_end) : '—'"></td>
-                      <td x-text="'₹' + b.base_charge"></td>
-                      <td x-text="'₹' + b.usage_charge"></td>
+                      <td x-text="b.billing_period + (b.plan ? ` · ${planName(b.plan)} (${b.billing_cycle})` : '')"></td>
+                      <td x-text="b.period_start ? formatDate(b.period_start) : '—'"></td>
+                      <td x-text="b.period_end ? formatDate(b.period_end) : (b.billing_cycle === 'lifetime' && b.status === 'paid' ? 'No end' : '—')"></td>
                       <td style="font-weight: 600" x-text="'₹' + b.total_due"></td>
                       <td>
                         <div style="
@@ -1980,19 +1978,9 @@
                           <span class="badge" :class="b.status === 'paid' ? 'badge-completed' : 'badge-pending'"
                             x-text="b.status"></span>
 
-                          <!-- ✅ Pay button — only shown for pending -->
-                          <button x-show="b.status === 'pending'" onclick="console.log('RAW CLICK FIRED')"
-                            @click="payBill(b)" :disabled="b.paying" style="
-                                padding: 2px 12px;
-                                font-size: 11px;
-                                font-weight: 700;
-                                background: var(--pr);
-                                color: var(--txti);
-                                border: none;
-                                border-radius: var(--r-full);
-                                cursor: pointer;
-                                white-space: nowrap;
-                              " x-text="b.paying ? 'Processing...' : 'Pay Now'"></button>
+                          <span x-show="b.status === 'pending' && b.plan" style="font-size: 11px; color: var(--txtm)">
+                            Waiting for payment confirmation
+                          </span>
                         </div>
                       </td>
                     </tr>
@@ -2076,7 +2064,7 @@
             margin: var(--sp4) 0 var(--sp5);
           ">
         <button @click="billingCycle = 'monthly'"
-          :style="billingCycle === 'monthly' ? 'background:var(--surf); color:var(--pr); box-shadow:var(--shsm)' : ''"
+          :style="{ background: billingCycle === 'monthly' ? 'var(--surf)' : 'transparent', color: billingCycle === 'monthly' ? 'var(--pr)' : 'var(--txtm)' }"
           style="
               flex: 1;
               padding: var(--sp2);
@@ -2088,7 +2076,7 @@
           Monthly
         </button>
         <button @click="billingCycle = 'annual'"
-          :style="billingCycle === 'annual' ? 'background:var(--surf); color:var(--pr); box-shadow:var(--shsm)' : ''"
+          :style="{ background: billingCycle === 'annual' ? 'var(--surf)' : 'transparent', color: billingCycle === 'annual' ? 'var(--pr)' : 'var(--txtm)' }"
           style="
               flex: 1;
               padding: var(--sp2);
@@ -2100,7 +2088,7 @@
           Annual
         </button>
         <button @click="billingCycle = 'lifetime'"
-          :style="billingCycle === 'lifetime' ? 'background:var(--surf); color:var(--pr); box-shadow:var(--shsm)' : ''"
+          :style="{ background: billingCycle === 'lifetime' ? 'var(--surf)' : 'transparent', color: billingCycle === 'lifetime' ? 'var(--pr)' : 'var(--txtm)' }"
           style="
               flex: 1;
               padding: var(--sp2);
@@ -2120,132 +2108,22 @@
             gap: var(--sp3);
             margin-bottom: var(--sp5);
           ">
-        <!-- Pro -->
-        <div @click="selectedPlan = 'pro'"
-          :style="selectedPlan === 'pro' ? 'border-color:var(--pr); background:var(--prhi)' : ''" style="
-              border: 2px solid var(--bdr);
-              border-radius: var(--r-lg);
-              padding: var(--sp4);
-              cursor: pointer;
-              transition: 0.15s;
-            ">
-          <div style="
-                font-weight: 800;
-                font-size: var(--text-base);
-                color: var(--txt);
-              ">
-            Pro
-          </div>
-          <div style="
-                font-size: var(--text-xl);
-                font-weight: 800;
-                color: var(--pr);
-                margin: var(--sp1) 0;
-              ">
-            <span
-              x-text="billingCycle === 'monthly' ? '₹299' : (billingCycle === 'annual' ? '₹2,999' : '₹4,999')"></span>
-            <span style="
-                  font-size: var(--text-xs);
-                  color: var(--txtm);
-                  font-weight: 400;
-                " x-text="billingCycle === 'monthly' ? '/mo' : (billingCycle === 'annual' ? '/year' : '/life')"></span>
-          </div>
-          <div style="
-                font-size: var(--text-xs);
-                color: var(--txtm);
-                line-height: 1.6;
-              ">
-            ✓ 20 users<br />✓ 50 projects<br />✓ Priority support
-          </div>
-        </div>
-
-        <!-- Ultra -->
-        <div @click="selectedPlan = 'ultra'"
-          :style="selectedPlan === 'ultra' ? 'border-color:var(--pr); background:var(--prhi)' : ''" style="
-              border: 2px solid var(--bdr);
-              border-radius: var(--r-lg);
-              padding: var(--sp4);
-              cursor: pointer;
-              transition: 0.15s;
-            ">
-          <div style="
-                font-weight: 800;
-                font-size: var(--text-base);
-                color: var(--txt);
-              ">
-            Ultra
-          </div>
-          <div style="
-                font-size: var(--text-xl);
-                font-weight: 800;
-                color: var(--pr);
-                margin: var(--sp1) 0;
-              ">
-            <span
-              x-text="billingCycle === 'monthly' ? '₹499' : (billingCycle === 'annual' ? '₹5,099' : '₹14,999')"></span>
-            <span style="
-                  font-size: var(--text-xs);
-                  color: var(--txtm);
-                  font-weight: 400;
-                " x-text="billingCycle === 'monthly' ? '/mo' : (billingCycle === 'annual' ? '/year' : '/life')"></span>
-          </div>
-          <div style="
-                font-size: var(--text-xs);
-                color: var(--txtm);
-                line-height: 1.6;
-              ">
-            ✓ 100 users<br />✓ 200 projects<br />✓ Advanced analytics
-          </div>
-        </div>
-
-        <!-- Enterprise -->
-        <div @click="selectedPlan = 'enterprise'"
-          :style="selectedPlan === 'enterprise' ? 'border-color:var(--pr); background:var(--prhi)' : ''" style="
-              border: 2px solid var(--bdr);
-              border-radius: var(--r-lg);
-              padding: var(--sp4);
-              cursor: pointer;
-              grid-column: span 2;
-              transition: 0.15s;
-            ">
-          <div style="
-                display: flex;
-                justify-content: space-between;
-                align-items: center;
-              ">
-            <div>
-              <div style="
-                    font-weight: 800;
-                    font-size: var(--text-base);
-                    color: var(--txt);
-                  ">
-                Enterprise
-              </div>
-              <div style="
-                    font-size: var(--text-xs);
-                    color: var(--txtm);
-                    margin-top: 2px;
-                  ">
-                ✓ Unlimited users &amp; projects &nbsp;✓ Dedicated support
-                &nbsp;✓ SLA
-              </div>
+        <template x-for="p in paidPlans" :key="p.id">
+          <button type="button" @click="selectedPlan = p.id" :aria-pressed="selectedPlan === p.id"
+            :style="{ borderColor: selectedPlan === p.id ? 'var(--pr)' : 'var(--bdr)', background: selectedPlan === p.id ? 'var(--prhi)' : 'transparent', gridColumn: p.id === 'enterprise' ? 'span 2' : 'auto' }"
+            style="border: 2px solid var(--bdr); border-radius: var(--r-lg); padding: var(--sp4); text-align: left; transition: 0.15s">
+            <div style="font-weight: 800; font-size: var(--text-base); color: var(--txt)" x-text="p.name"></div>
+            <div style="font-size: var(--text-xl); font-weight: 800; color: var(--pr); margin: var(--sp1) 0">
+              <span x-text="planPrice(p.id, billingCycle)"></span>
+              <span style="font-size: var(--text-xs); color: var(--txtm); font-weight: 400"
+                x-text="{ monthly: '/month', annual: '/year', lifetime: ' once' }[billingCycle]"></span>
             </div>
-            <div style="
-                  font-size: var(--text-lg);
-                  font-weight: 800;
-                  color: var(--pr);
-                ">
-              <span
-                x-text="billingCycle === 'monthly' ? '₹999' : (billingCycle === 'annual' ? '₹10,099' : '₹23,999')"></span>
-              <span style="
-                    font-size: var(--text-xs);
-                    color: var(--txtm);
-                    font-weight: 400;
-                  "
-                x-text="billingCycle === 'monthly' ? '/mo' : (billingCycle === 'annual' ? '/year' : '/life')"></span>
+            <div style="font-size: var(--text-xs); color: var(--txtm); line-height: 1.6">
+              ✓ <span x-text="p.limits.users === -1 ? 'Unlimited' : p.limits.users"></span> users<br />
+              ✓ <span x-text="p.limits.projects === -1 ? 'Unlimited' : p.limits.projects"></span> projects
             </div>
-          </div>
-        </div>
+          </button>
+        </template>
       </div>
 
       <!-- Current plan indicator -->
@@ -2256,16 +2134,21 @@
             margin-bottom: var(--sp3);
             text-align: center;
           ">
-        ⚠ This is your current plan. Selecting it will renew for another
-        cycle.
+        This is your current plan. Paying for it again adds time to it.
+      </div>
+      <div style="font-size: var(--text-xs); color: var(--txtm); text-align: center; margin-bottom: var(--sp3)">
+        This creates a bill. The plan starts once your payment is confirmed.
       </div>
 
       <div class="modal-btns">
+        <button class="btn-sm ghost" @click="moveToFree()" x-show="subscription?.plan !== 'free'" :disabled="upgradeLoading">
+          Move to Free
+        </button>
         <button class="btn-sm ghost" @click="showUpgradeModal = false">
           Cancel
         </button>
-        <button class="btn-sm" @click="renewPlan()" :disabled="!selectedPlan || upgradeLoading"
-          x-text="upgradeLoading ? 'Processing...' : 'Confirm ' + (selectedPlan ?? 'Plan')"></button>
+        <button class="btn-sm" @click="choosePlan(selectedPlan)" :disabled="!selectedPlan || upgradeLoading"
+          x-text="upgradeLoading ? 'Processing...' : (selectedPlan ? 'Get bill for ' + planName(selectedPlan) : 'Choose a plan')"></button>
       </div>
     </div>
   </div>
@@ -2647,9 +2530,6 @@
         },
 
         async loadAll() {
-          const subscriptionCheck = await api("/api/admin/subscription");
-          console.log("subRes:", subscriptionCheck); // ← add this
-
           const [insightsRes, projectsRes, tasksRes, employeesRes, teamsRes, attTodayRes, attHistRes] =
             await Promise.all([
               api("/api/admin/insights"),
@@ -2676,9 +2556,7 @@
           this.teams = teamsRes.data;
 
           // ✅ Just call the API — backend handles tenant filtering via JWT
-          const subRes = await api("/api/admin/subscription");
-          this.subscription = subRes.data;
-          this.billingHistory = (subRes.data?.billingHistory ?? []).map(b => ({ ...b, paying: false }));
+          await this.loadSubscription();
 
           this.renderCharts();
           this.buildCalendar();
@@ -2845,36 +2723,47 @@
           }
         },
 
-        async renewPlan() {
-          if (!this.selectedPlan) return;
+        async loadSubscription() {
+          const res = await api("/api/admin/subscription");
+          this.subscription = res.data;
+          this.billingHistory = res.data?.billingHistory ?? [];
+        },
+
+        // Plan names, prices and limits all come from the server (services/plans.js)
+        get paidPlans() {
+          return (this.subscription?.plans ?? []).filter((p) => p.id !== "free");
+        },
+        planName(id) {
+          return this.subscription?.plans?.find((p) => p.id === id)?.name ?? id;
+        },
+        planPrice(id, cycle) {
+          const price = this.subscription?.plans?.find((p) => p.id === id)?.prices[cycle];
+          return price === undefined ? "" : "₹" + price.toLocaleString("en-IN");
+        },
+
+        async choosePlan(plan) {
+          if (!plan) return;
           this.upgradeLoading = true;
           try {
-            const res = await api(`/api/admin/subscription`, {
+            const res = await api("/api/admin/subscription", {
               method: "PUT",
-              body: JSON.stringify({
-                plan: this.selectedPlan,
-                billing_cycle: this.billingCycle,
-              }),
+              body: JSON.stringify({ plan, billing_cycle: this.billingCycle }),
             });
             if (!res.success) throw new Error(res.error);
-
-            // Refresh subscription data
-            const subRes = await api("/api/admin/subscription");
-            this.subscription = subRes.data;
-            this.billingHistory = (subRes.data?.billingHistory ?? []).map(b => ({ ...b, paying: false }));
-            console.log("billingHistory:", this.billingHistory); // ← check this
-
+            await this.loadSubscription();
             this.showUpgradeModal = false;
             this.selectedPlan = null;
-            this.toast(
-              `Plan updated to ${this.subscription.plan}!`,
-              "success"
-            );
+            this.toast(res.message, "success");
           } catch (err) {
             this.toast(err.message || "Failed to update plan.", "error");
           } finally {
             this.upgradeLoading = false;
           }
+        },
+
+        moveToFree() {
+          if (!confirm("Move to Free now? The rest of your paid time is lost. Your data is kept, but the Free limits apply.")) return;
+          return this.choosePlan("free");
         },
 
         openCreateProject() {
@@ -3082,54 +2971,6 @@
           }
         },
 
-        async payBill(b) {
-          if (
-            !confirm(
-              `Confirm payment of ₹${b.total_due} for ${b.billing_period}?`,
-            )
-          )
-            return;
-
-          const idx = this.billingHistory.findIndex((x) => x.id === b.id);
-          if (idx !== -1)
-            this.billingHistory[idx] = {
-              ...this.billingHistory[idx],
-              paying: true,
-            };
-
-          try {
-            const res = await api(`/api/admin/billing/${b.id}/pay`, {
-              method: "PATCH",
-            });
-            if (res.success) {
-              if (idx !== -1)
-                this.billingHistory[idx] = {
-                  ...this.billingHistory[idx],
-                  status: "paid",
-                  paying: false,
-                };
-              this.toast(
-                "Payment successful! Bill marked as paid.",
-                "success",
-              );
-            } else {
-              if (idx !== -1)
-                this.billingHistory[idx] = {
-                  ...this.billingHistory[idx],
-                  paying: false,
-                };
-              this.toast(res.error || "Payment failed.", "error");
-            }
-          } catch (err) {
-            if (idx !== -1)
-              this.billingHistory[idx] = {
-                ...this.billingHistory[idx],
-                paying: false,
-              };
-            this.toast("Network error.", "error");
-          }
-        },
-
         logout() {
           localStorage.removeItem("token");
           localStorage.removeItem("user");
@@ -3193,18 +3034,11 @@
 
 
           // 2. Subscription Renewal
-          if (this.subscription?.subscriptionend) {
-            const d = new Date(this.subscription.subscriptionend);
+          if (this.subscription?.subscription_end) {
+            const d = new Date(this.subscription.subscription_end);
             events.push({ date: d, id: 'sub', label: '💳 Plan Renewal', type: 'sub' });
           }
 
-          // 3. Billing Due Dates
-          (this.billingHistory || []).forEach((b, i) => {
-            if (b.period_end && b.status === 'pending') {
-              const d = new Date(b.period_end);
-              events.push({ date: d, id: 'bill'+i, label: '💸 Bill Due', type: 'billing' });
-            }
-          });
           // Padding from prev month
           for (let i = 0; i < firstDay; i++) {
             const d = daysInPrev - firstDay + 1 + i;

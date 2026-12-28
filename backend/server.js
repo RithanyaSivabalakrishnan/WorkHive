@@ -7,7 +7,7 @@
 
 const cron = require('node-cron');
 const app = require('./app'); // Also loads .env
-const db = require('./db');
+const { createRenewalBills } = require('./services/billing');
 const { checkOutEveryone } = require('./services/attendance');
 
 const PORT = process.env.PORT || 3000;
@@ -30,47 +30,12 @@ app.listen(PORT, () => {
   console.log('');
 });
 
-cron.schedule('0 0 1 * *', async () => {
-  console.log('⏰ Running monthly billing job...');
+// Renewal bills (runs every day at 00:05, because plans can end on any day of the month)
+cron.schedule('5 0 * * *', async () => {
   try {
-    const period = new Date().toISOString().slice(0, 7);
-    const [tenants] = await db.query(`SELECT tenant_id, plan FROM tenants`);
-    const PLAN_CHARGES = { free: 0, pro: 999, ultra: 2499, enterprise: 4999 };
-
-    for (const tenant of tenants) {
-      const [[existing]] = await db.query(
-        `SELECT id FROM billing_summary WHERE tenant_id = ? AND billing_period = ?`,
-        [tenant.tenant_id, period]
-      );
-      if (existing) continue;
-
-      const base_charge = PLAN_CHARGES[tenant.plan] ?? 0;
-
-      const [countRows] = await db.query(
-        `SELECT
-        (SELECT COUNT(*) FROM tasks t
-        JOIN projects p ON t.project_id = p.project_id
-        WHERE p.tenant_id = ?) AS total_tasks,
-        (SELECT COUNT(*) FROM users
-        WHERE tenant_id = ? AND is_active = 1) AS active_users`,
-        [tenant.tenant_id, tenant.tenant_id]
-      );
-      const counts = countRows[0] || { total_tasks: 0, active_users: 0 };
-
-      const usage_charge = (counts.total_tasks * 0.5) + (counts.active_users * 10);
-      const total_due = base_charge + usage_charge;
-
-      await db.query(
-        `INSERT INTO billing_summary
-          (tenant_id, billing_period, base_charge, usage_charge, storage_gb, api_calls_used, total_due, status)
-         VALUES (?, ?, ?, ?, 0, ?, ?, 'pending')`,
-        [tenant.tenant_id, period, base_charge.toFixed(2),
-        usage_charge.toFixed(2), counts.total_tasks, total_due.toFixed(2)]
-      );
-    }
-    console.log(`✅ Billing complete for ${tenants.length} tenants — ${period}`);
+    console.log(`✅ Renewal bills created: ${await createRenewalBills()}`);
   } catch (err) {
-    console.error('❌ Billing cron error:', err);
+    console.error('❌ Renewal bill error:', err);
   }
 });
 

@@ -58,7 +58,7 @@ describe('plan limits hold when requests arrive together', () => {
   });
 
   test('Pro plan: 20 users', async () => {
-    await db.query("UPDATE tenants SET plan = 'pro' WHERE tenant_id = 3");
+    await db.query("UPDATE tenants SET plan = 'pro', billing_cycle = 'lifetime' WHERE tenant_id = 3");
     const existing = await count('users', 3);
 
     const responses = await times(AT_ONCE, (i) =>

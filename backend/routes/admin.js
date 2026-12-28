@@ -6,12 +6,12 @@ const express = require('express');
 const bcrypt = require('bcryptjs');
 const db = require('../db');
 const router = express.Router();
-const authMiddleware = require('../middleware/auth');
 const { PRIORITIES, STATUSES, PROGRESS_SQL, isRealDate, isAfterProjectEnd } = require('../services/projects');
 const { teamInTenant, activeUserInTenant } = require('../services/ownership');
-const { withTransaction, lockTenantPlan } = require('../services/transaction');
+const { withTransaction } = require('../services/transaction');
+const { getSubscription, limitMessage, choosePlan, listBills } = require('../services/billing');
+const { UNLIMITED, isPlan, isCycle, listPlans } = require('../services/plans');
 const { getCompanyAttendance } = require('../services/attendance');
-const PLAN_LIMITS = require('../middleware/planLimits');
 
 // ── GET /api/admin/projects ──────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -45,8 +45,7 @@ if (!name) return res.status(400).json({ success: false, error: 'Project name is
 
 try {
   const out = await withTransaction(async (conn) => {
-    const plan = await lockTenantPlan(conn, req.user.tenant_id);
-    const { projects: maxProjects } = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+    const subscription = await getSubscription(req.user.tenant_id, { conn, lock: true });
 
     await conn.query(
       'CALL sp_create_project(?, ?, ?, ?, ?, ?, ?, ?, ?, @pid, @err)',
@@ -59,16 +58,19 @@ try {
         estimated_end_date || null,
         team_id || null,
         req.user.user_id,
-        maxProjects,
+        subscription.limits.projects,
       ]
     );
     const [[result]] = await conn.query('SELECT @pid AS project_id, @err AS error');
+    if (result.error.startsWith('Plan limit')) {
+      return { limitReached: true, error: limitMessage(subscription, 'projects') };
+    }
     return result;
   });
 
   if (out.error) {
     let statusCode = 409;
-    if (out.error.includes('limit')) statusCode = 403;
+    if (out.limitReached) statusCode = 403;
     if (out.error === 'Team not found.') statusCode = 400;
     return res.status(statusCode).json({ success: false, error: out.error });
   }
@@ -201,16 +203,16 @@ const password_hash = await bcrypt.hash(password, 12);
 
 // The slow hashing is done above, so the company's row is locked only briefly.
 const out = await withTransaction(async (conn) => {
-const plan = await lockTenantPlan(conn, req.user.tenant_id);
-const { users: maxUsers } = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+const subscription = await getSubscription(req.user.tenant_id, { conn, lock: true });
+const maxUsers = subscription.limits.users;
 
-if (maxUsers !== -1) {
+if (maxUsers !== UNLIMITED) {
 const [[{ userCount }]] = await conn.query(
 'SELECT COUNT(*) AS userCount FROM users WHERE tenant_id=?',
 [req.user.tenant_id]
 );
 if (userCount >= maxUsers) {
-return { error: `Your ${plan} plan allows a maximum of ${maxUsers} users. Please upgrade to add more.` };
+return { error: limitMessage(subscription, 'users') };
 }
 }
 
@@ -515,121 +517,38 @@ res.status(500).json({ success: false, error: 'Failed to fetch insights.' });
 }
 });
 
-// GET /api/admin/subscription
-router.get('/subscription', authMiddleware, async (req, res) => {
-try {
-const tenant_id = req.user.tenant_id;
-console.log('Billing fetch for tenant_id:', tenant_id);
-
-const [[tenantData]] = await db.query(
-`SELECT t.plan, t.name AS org_name,
-s.plan_type, s.subscription_plan, s.subscription_status,
-s.current_period_start, s.current_period_end, s.is_active
-FROM tenants t
-LEFT JOIN subscriptions s ON t.tenant_id = s.tenant_id
-WHERE t.tenant_id = ?`,
-[tenant_id]
-);
-
-const [billing] = await db.query(
-`SELECT id, billing_period, period_start, period_end, base_charge, usage_charge,
-storage_gb, api_calls_used, total_due, status
-FROM billing_summary
-WHERE tenant_id = ?
-ORDER BY period_start DESC, id DESC
-LIMIT 12`,
-[tenant_id]
-);
-
-const planKey = (tenantData?.subscription_plan ?? tenantData?.plan_type ?? tenantData?.plan ?? '').toLowerCase();
-const limits = PLAN_LIMITS[planKey] ?? { users: -1, projects: -1 };
-
-return res.json({
-success: true,
-data: {
-plan: tenantData?.subscription_plan ?? tenantData?.plan_type ?? tenantData?.plan,
-subscriptionend: tenantData?.current_period_end,
-is_active: tenantData?.is_active,
-status: tenantData?.subscription_status,
-limits,
-billingHistory: billing,
-}
-});
-
-} catch (err) {
-console.error('Subscription route error:', err);
-return res.status(500).json({ success: false, error: 'Failed to load subscription data.' });
-}
+// ── GET /api/admin/subscription ──────────────────────────────────────────────
+router.get('/subscription', async (req, res) => {
+  try {
+    const { tenant_id } = req.user;
+    const [subscription, billingHistory] = await Promise.all([getSubscription(tenant_id), listBills(tenant_id)]);
+    res.json({ success: true, data: { ...subscription, billingHistory, plans: listPlans() } });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to fetch subscription.' });
+  }
 });
 
 // ── PUT /api/admin/subscription ──────────────────────────────────────────────
+// Body: { plan, billing_cycle }. Free starts at once. A paid plan only creates a bill
+// (202 = accepted, not done yet) and starts when that bill is paid.
 router.put('/subscription', async (req, res) => {
-const { plan, billing_cycle } = req.body;
-const cycle = billing_cycle || 'monthly';
+  const { plan, billing_cycle = 'monthly' } = req.body;
+  if (!isPlan(plan)) return res.status(400).json({ success: false, error: 'Invalid plan.' });
+  if (!isCycle(billing_cycle)) return res.status(400).json({ success: false, error: 'Invalid billing cycle.' });
 
-if (!['free', 'pro', 'ultra', 'enterprise'].includes(plan)) {
-return res.status(400).json({ success: false, error: 'Invalid plan.' });
-}
-try {
-await db.query('UPDATE tenants SET plan=? WHERE tenant_id=?', [plan, req.user.tenant_id]);
-
-const PLAN_CHARGES = {
-monthly: { free: 0, pro: 299, ultra: 499, enterprise: 999 },
-annual: { free: 0, pro: 2999, ultra: 5099, enterprise: 10099 },
-lifetime: { free: 0, pro: 4999, ultra: 14999, enterprise: 23999 }
-};
-
-const period = new Date().toISOString().slice(0, 7);
-const [[existing]] = await db.query(
-`SELECT id FROM billing_summary WHERE tenant_id = ? AND billing_period = ?`,
-[req.user.tenant_id, period]
-);
-
-if (!existing) {
-const base_charge = PLAN_CHARGES[cycle]?.[plan] ?? 0;
-
-let interval = '1 MONTH';
-if (cycle === 'annual') interval = '1 YEAR';
-if (cycle === 'lifetime') interval = '99 YEAR';
-
-await db.query(`
-INSERT INTO billing_summary
-(tenant_id, billing_period, period_start, period_end, base_charge, usage_charge, storage_gb, api_calls_used, total_due, status)
-VALUES (?, ?, CURRENT_TIMESTAMP, DATE_ADD(CURRENT_TIMESTAMP, INTERVAL ${interval}), ?, 0, 0, 0, ?, 'pending')`,
-[req.user.tenant_id, period, base_charge.toFixed(2), base_charge.toFixed(2)]
-);
-}
-
-res.json({ success: true, message: `Plan updated to ${plan} (${cycle}).` });
-} catch (err) {
-console.error(err);
-res.status(500).json({ success: false, error: 'Failed to update plan.' });
-}
-});
-
-router.patch('/billing/:id/pay', async (req, res) => {
-try {
-const tenant_id = req.user.tenant_id;
-const billing_id = req.params.id;
-
-const [[bill]] = await db.query(
-`SELECT id, status FROM billing_summary WHERE id = ? AND tenant_id = ?`,
-[billing_id, tenant_id]
-);
-
-if (!bill) return res.status(404).json({ success: false, error: 'Bill not found.' });
-if (bill.status === 'paid') return res.status(400).json({ success: false, error: 'Already paid.' });
-
-await db.query(
-`UPDATE billing_summary SET status = 'paid' WHERE id = ? AND tenant_id = ?`,
-[billing_id, tenant_id]
-);
-
-res.json({ success: true, message: 'Payment recorded.' });
-} catch (err) {
-console.error('Pay bill error:', err);
-res.status(500).json({ success: false, error: 'Failed to process payment.' });
-}
+  try {
+    const { active, bill_id } = await choosePlan(req.user.tenant_id, plan, billing_cycle);
+    if (active) return res.json({ success: true, message: 'You are now on the Free plan.' });
+    res.status(202).json({
+      success: true,
+      message: 'Bill created. Your plan starts once the payment is confirmed.',
+      data: { bill_id },
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to update plan.' });
+  }
 });
 
 // ── GET /api/admin/employees/attendance ──────────────────────────────────────

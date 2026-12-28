@@ -1,44 +1,18 @@
 // backend/routes/subscription.js
-
+// A short summary for every role. Plans and bills are in admin.js.
 const express = require('express');
-const router  = express.Router();          // ← THIS was missing
-const db      = require('../db');
-const checkSubscription      = require('../middleware/checkSubscription');
-
-// ADD THESE to diagnose:
+const { getSubscription } = require('../services/billing');
+const router = express.Router();
 
 // GET /api/subscription/status
-router.get('/status', checkSubscription, (req, res) => {
-  res.json({
-    success: true,
-    data: req.subscription
-  });
-});
-
-// POST /api/subscription/renew
-router.post('/renew', async (req, res) => {
-  if (req.user.role !== 'admin') {
-    return res.status(403).json({ success: false, error: 'Admin access required.' });
-  }
-
-  const { plan } = req.body;
-  const durations = { free: 30, pro: 365, enterprise: 365 };
-  const days = durations[plan] || 30;
-
+router.get('/status', async (req, res) => {
   try {
-    await db.query(
-      `UPDATE tenants
-       SET plan=?, subscription_start=CURDATE(),
-           subscription_end=DATE_ADD(CURDATE(), INTERVAL ? DAY),
-           subscription_status='active'
-       WHERE tenant_id=?`,
-      [plan, days, req.user.tenant_id]
-    );
-    res.json({ success: true, message: `Plan updated to ${plan}. Active for ${days} days.` });
+    const { plan, expired, subscription_end, days_left } = await getSubscription(req.user.tenant_id);
+    res.json({ success: true, data: { plan, expired, end: subscription_end, daysLeft: days_left } });
   } catch (err) {
     console.error(err);
-    res.status(500).json({ success: false, error: 'Renewal failed.' });
+    res.status(500).json({ success: false, error: 'Failed to fetch subscription.' });
   }
 });
 
-module.exports = router;                   // ← make sure this is at the bottom
+module.exports = router;

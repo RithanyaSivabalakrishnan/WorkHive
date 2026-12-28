@@ -26,7 +26,6 @@ TRUNCATE TABLE projects;
 TRUNCATE TABLE team_members;
 TRUNCATE TABLE teams;
 TRUNCATE TABLE billing_summary;
-TRUNCATE TABLE subscriptions;
 TRUNCATE TABLE users;
 TRUNCATE TABLE tenants;
 
@@ -35,11 +34,11 @@ SET FOREIGN_KEY_CHECKS = 1;
 -- ══════════════════════════════════════════
 --  1. TENANTS (3 organisations)
 -- ══════════════════════════════════════════
--- Every tenant starts a 30-day trial on the day the seed is run
-INSERT INTO tenants (tenant_id, name, plan, is_active, subscription_start, subscription_end, subscription_status) VALUES
-(1, 'TechCorp India Pvt. Ltd.',   'pro',        1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial'),
-(2, 'Innovatech Solutions',        'ultra',      1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial'),
-(3, 'StartupNest Labs',            'free',       1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY), 'trial');
+-- The paid plans end 30 days after the seed is run
+INSERT INTO tenants (tenant_id, name, plan, billing_cycle, is_active, subscription_start, subscription_end) VALUES
+(1, 'TechCorp India Pvt. Ltd.',   'pro',   'monthly', 1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY)),
+(2, 'Innovatech Solutions',        'ultra', 'annual',  1, CURDATE(), DATE_ADD(CURDATE(), INTERVAL 30 DAY)),
+(3, 'StartupNest Labs',            'free',  NULL,      1, CURDATE(), NULL);
 
 
 -- ══════════════════════════════════════════
@@ -71,15 +70,6 @@ INSERT INTO users (user_id, tenant_id, role_id, first_name, last_name, email, pa
 (16, 3, 1, 'Vikram',    'Desai',       'vikram@startupnest.com',  '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
 (17, 3, 2, 'Shreya',    'Joshi',       'shreya@startupnest.com',  '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1),
 (18, 3, 3, 'Kiran',     'Bhat',        'kiran@startupnest.com',   '$2a$12$8v63RZJtiB53nqSQFyr6COzwIK/iHYU3VRh1tK5UJWu93105.wZ6.', 1);
-
-
--- ══════════════════════════════════════════
---  3. SUBSCRIPTIONS
--- ══════════════════════════════════════════
-INSERT INTO subscriptions (tenant_id, plan_type, subscription_plan, subscription_status, current_period_start, current_period_end, is_active) VALUES
-(1, 'pro',        'Pro Monthly',        'active',    '2026-03-01', '2026-03-31', 1),
-(2, 'ultra',      'Ultra Annual',       'active',    '2026-01-01', '2026-12-31', 1),
-(3, 'free',       'Free Forever',       'active',    '2026-02-01', NULL,         1);
 
 
 -- ══════════════════════════════════════════

@@ -9,11 +9,11 @@ CREATE TABLE tenants (
   tenant_id  INT          AUTO_INCREMENT PRIMARY KEY,
   name       VARCHAR(150) NOT NULL,
   plan       ENUM('free','pro','ultra','enterprise') NOT NULL DEFAULT 'free',
+  billing_cycle ENUM('monthly','annual','lifetime'),   -- NULL on the free plan
   config     JSON,
   is_active  TINYINT(1)   NOT NULL DEFAULT 1,
   subscription_start  DATE,
-  subscription_end    DATE,
-  subscription_status ENUM('active','expired','trial') NOT NULL DEFAULT 'trial',
+  subscription_end    DATE,                            -- last day included; NULL = no end
   created_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
 ) ENGINE=InnoDB;
@@ -93,41 +93,23 @@ CREATE TABLE verification_codes (
 
 
 -- ══════════════════════════════════════════════
---  4. SUBSCRIPTIONS
---  One active subscription per tenant
--- ══════════════════════════════════════════════
-CREATE TABLE subscriptions (
-  id                   INT           AUTO_INCREMENT PRIMARY KEY,
-  tenant_id            INT           NOT NULL,
-  plan_type            VARCHAR(50)   NOT NULL DEFAULT 'free',
-  subscription_plan    VARCHAR(100),
-  subscription_status  ENUM('active','cancelled','past_due','trialing') NOT NULL DEFAULT 'active',
-  current_period_start DATE,
-  current_period_end   DATE,
-  is_active            TINYINT(1)    NOT NULL DEFAULT 1,
-  created_at           TIMESTAMP     NOT NULL DEFAULT CURRENT_TIMESTAMP,
-
-  FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id) ON DELETE CASCADE,
-  INDEX idx_subscriptions_tenant (tenant_id)
-) ENGINE=InnoDB;
-
-
--- ══════════════════════════════════════════════
 --  5. BILLING_SUMMARY
---  Monthly billing records issued to tenants
+--  One bill per plan purchase or renewal
 -- ══════════════════════════════════════════════
 CREATE TABLE billing_summary (
   id              INT            AUTO_INCREMENT PRIMARY KEY,
   tenant_id       INT            NOT NULL,
   billing_period  VARCHAR(20)    NOT NULL,   -- e.g. "2026-03"
-  period_start    TIMESTAMP      NULL DEFAULT CURRENT_TIMESTAMP,
-  period_end      TIMESTAMP      NULL DEFAULT NULL,
+  plan            ENUM('pro','ultra','enterprise'),     -- what paying this bill starts
+  billing_cycle   ENUM('monthly','annual','lifetime'),
+  period_start    DATE,                                 -- set when the bill is paid
+  period_end      DATE,
   base_charge     DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   usage_charge    DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
   storage_gb      DECIMAL(8,2)   NOT NULL DEFAULT 0.00,
   api_calls_used  INT            NOT NULL DEFAULT 0,
   total_due       DECIMAL(10,2)  NOT NULL DEFAULT 0.00,
-  status          ENUM('pending','paid','overdue') NOT NULL DEFAULT 'pending',
+  status          ENUM('pending','paid','overdue','cancelled') NOT NULL DEFAULT 'pending',
   created_at      TIMESTAMP      NOT NULL DEFAULT CURRENT_TIMESTAMP,
 
   FOREIGN KEY (tenant_id) REFERENCES tenants(tenant_id) ON DELETE CASCADE,
@@ -458,5 +440,5 @@ CREATE TABLE leave_requests (
 ) ENGINE=InnoDB;
 
 
--- Verify all 23 tables
+-- Verify all 22 tables
 SHOW TABLES;

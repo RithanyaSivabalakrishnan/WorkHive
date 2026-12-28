@@ -21,12 +21,4 @@ async function withTransaction(work) {
   }
 }
 
-// Reads the company's plan and locks its row until the transaction ends. Requests from
-// the same company wait here one after another, so "count, compare, insert" cannot
-// overlap. Other companies have their own row and do not wait.
-async function lockTenantPlan(conn, tenantId) {
-  const [[tenant]] = await conn.query('SELECT plan FROM tenants WHERE tenant_id = ? FOR UPDATE', [tenantId]);
-  return tenant.plan;
-}
-
-module.exports = { withTransaction, lockTenantPlan };
+module.exports = { withTransaction };

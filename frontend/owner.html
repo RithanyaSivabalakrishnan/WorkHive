@@ -240,6 +240,21 @@
           </div>
         </div>
 
+        <!-- ── UNPAID BILLS ── -->
+        <div class="chart-card" style="margin-bottom:var(--sp8)">
+          <div class="chart-title">Bills waiting for payment (<span x-text="bills.length"></span>)</div>
+          <div x-show="bills.length===0" style="color:var(--txtm);font-size:var(--text-sm)">No unpaid bills.</div>
+          <template x-for="b in bills" :key="b.id">
+            <div style="display:flex;flex-wrap:wrap;align-items:center;gap:var(--sp3);padding:var(--sp3) 0;border-top:1px solid var(--div);font-size:var(--text-sm)">
+              <strong style="flex:1;min-width:180px" x-text="b.org_name"></strong>
+              <span style="color:var(--txtm)" x-text="b.plan ? `${b.plan} (${b.billing_cycle})` : `Bill for ${b.billing_period}`"></span>
+              <strong x-text="'₹' + Number(b.total_due).toLocaleString('en-IN')"></strong>
+              <button class="filter-tab" @click="markPaid(b)" :disabled="savingBill===b.id">Mark as paid</button>
+            </div>
+          </template>
+          <div class="login-error" role="alert" x-show="billError" x-text="billError"></div>
+        </div>
+
         <!-- ── FILTER BAR ── -->
         <div class="filter-bar">
           <input
@@ -268,7 +283,7 @@
                   <div class="org-meta">
                     ID: <span x-text="org.tenant_id"></span> ·
                     Created: <span x-text="org.created_at?.substring(0,10)"></span> ·
-                    Status: <span :style="org.subscription_status==='active'?'color:var(--suc)':'color:var(--err)'" x-text="org.subscription_status ?? 'active'"></span>
+                    Billing: <span x-text="org.billing_cycle ?? 'none'"></span>
                   </div>
                 </div>
                 <span class="plan-badge" :class="'plan-' + org.plan" x-text="org.plan.toUpperCase()"></span>
@@ -346,9 +361,9 @@
                   <div class="detail-title">Subscription & Billing</div>
                   <div style="display:grid;grid-template-columns:1fr 1fr;gap:var(--sp3);font-size:var(--text-xs)">
                     <div><span style="color:var(--txtm)">Plan: </span><strong x-text="org.plan"></strong></div>
-                    <div><span style="color:var(--txtm)">Status: </span><strong x-text="org.subscription_status ?? 'active'"></strong></div>
-                    <div><span style="color:var(--txtm)">Renews: </span><strong x-text="org.current_period_end ?? 'N/A'"></strong></div>
-                    <div><span style="color:var(--txtm)">Last Bill: </span><strong x-text="org.last_billing ? '₹' + org.last_billing : '₹0'"></strong></div>
+                    <div><span style="color:var(--txtm)">Billing: </span><strong x-text="org.billing_cycle ?? 'none'"></strong></div>
+                    <div><span style="color:var(--txtm)">Ends: </span><strong x-text="org.subscription_end ?? 'No end'"></strong></div>
+                    <div><span style="color:var(--txtm)">Paid so far: </span><strong x-text="'₹' + Number(org.total_paid).toLocaleString('en-IN')"></strong></div>
                   </div>
                 </div>
 
@@ -380,13 +395,16 @@ function ownerApp() {
     orgs: [],
     allMembers: [],
     allProjects: [],
+    bills: [],
+    savingBill: null,
+    billError: '',
     expanded: [],
     search: '',
     planFilter: 'all',
     lastUpdated: '—',
 
     get totalRevenue() {
-      return this.orgs.reduce((sum, o) => sum + (parseFloat(o.last_billing) || 0), 0);
+      return this.orgs.reduce((sum, o) => sum + Number(o.total_paid), 0);
     },
 
     get filteredOrgs() {
@@ -434,21 +452,24 @@ function ownerApp() {
     logout(message = '') {
       sessionStorage.removeItem('ownerToken');
       this.token = null;
-      this.orgs = []; this.allMembers = []; this.allProjects = [];
+      this.orgs = []; this.allMembers = []; this.allProjects = []; this.bills = [];
       this.loginError = message;
     },
 
     async loadData() {
       this.loading = true;
       try {
-        const res  = await fetch(`${API}/api/owner/organisations`, {
-          headers: { Authorization: `Bearer ${this.token}` }
-        });
+        const headers = { Authorization: `Bearer ${this.token}` };
+        const [res, billsRes] = await Promise.all([
+          fetch(`${API}/api/owner/organisations`, { headers }),
+          fetch(`${API}/api/owner/bills`, { headers })
+        ]);
         if (res.status === 401 || res.status === 403) {
           this.logout('Your session has ended. Please sign in again.');
           return;
         }
         const data = await res.json();
+        this.bills = (await billsRes.json()).data ?? [];
         if (data.success) {
           this.orgs        = data.data.orgs;
           this.allMembers  = data.data.members;
@@ -460,6 +481,25 @@ function ownerApp() {
         console.error('Failed to load owner data:', err);
       } finally {
         this.loading = false;
+      }
+    },
+
+    async markPaid(b) {
+      if (!confirm(`Confirm that ${b.org_name} has paid ₹${b.total_due}?`)) return;
+      this.savingBill = b.id;
+      this.billError = '';
+      try {
+        const res = await fetch(`${API}/api/owner/bills/${b.id}/paid`, {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${this.token}` }
+        });
+        const data = await res.json();
+        if (!data.success) this.billError = data.error;
+        await this.loadData();
+      } catch (err) {
+        this.billError = 'Cannot reach the server.';
+      } finally {
+        this.savingBill = null;
       }
     },
 
