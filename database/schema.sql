@@ -50,8 +50,6 @@ CREATE TABLE users (
   secondary_email VARCHAR(150),
   phone         VARCHAR(20),
   two_factor_enabled TINYINT(1) NOT NULL DEFAULT 0,
-  reset_token        VARCHAR(255),            -- one-time code for password reset and 2FA
-  reset_token_expiry DATETIME,
   avatar_url         VARCHAR(500),
   bio                TEXT,
   department         VARCHAR(100),
@@ -72,6 +70,24 @@ CREATE TABLE users (
   FOREIGN KEY (role_id)   REFERENCES roles(role_id)     ON DELETE RESTRICT,
   INDEX idx_users_tenant (tenant_id),
   INDEX idx_users_role   (role_id)
+) ENGINE=InnoDB;
+
+
+-- ══════════════════════════════════════════════
+--  3b. VERIFICATION CODES
+--  The current emailed code per user and purpose
+-- ══════════════════════════════════════════════
+CREATE TABLE verification_codes (
+  user_id           INT       NOT NULL,
+  purpose           ENUM('login','reset_password','change_email') NOT NULL,
+  code_hash         CHAR(64),                       -- HMAC-SHA256, never the code itself
+  expires_at        DATETIME,
+  attempts          TINYINT   NOT NULL DEFAULT 0,   -- tries used on the current code
+  sent_count        TINYINT   NOT NULL DEFAULT 0,   -- codes sent in the current hour
+  window_started_at DATETIME  NOT NULL DEFAULT CURRENT_TIMESTAMP,
+
+  PRIMARY KEY (user_id, purpose),
+  FOREIGN KEY (user_id) REFERENCES users(user_id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 
@@ -459,5 +475,5 @@ CREATE TABLE leave_requests (
 ) ENGINE=InnoDB;
 
 
--- Verify all 23 tables
+-- Verify all 24 tables
 SHOW TABLES;

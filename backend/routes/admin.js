@@ -183,6 +183,9 @@ const { name, email, password, role } = req.body;
 if (!name || !email || !password || !role) {
 return res.status(400).json({ success: false, error: 'All fields required.' });
 }
+if (typeof password !== 'string' || password.length < 8) {
+return res.status(400).json({ success: false, error: 'Password must be at least 8 characters.' });
+}
 
 try {
 const [exists] = await db.query('SELECT user_id FROM users WHERE email=?', [email]);

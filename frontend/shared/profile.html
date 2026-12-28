@@ -2016,6 +2016,7 @@
                 : 0;
               setTimeout(() => (this.success = ""), 4000);
             } catch (e) {
+              this.secForm.otp = ""; // a wrong code must not be sent again on the next save
               this.error = e.message;
             } finally {
               this.saving = false;

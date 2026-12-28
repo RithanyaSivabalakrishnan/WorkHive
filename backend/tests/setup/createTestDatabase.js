@@ -2,6 +2,7 @@
 // same SQL files developers use. The real saas_pm database is never touched.
 const fs = require('fs');
 const path = require('path');
+const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true });
 
@@ -40,6 +41,8 @@ module.exports = async () => {
     for (const statement of splitTriggers(readSql('saas_pm_triggers.sql'))) {
       await conn.query(statement);
     }
+    // Same password (password123) with a fast hash: bcrypt is slow on purpose, tests need not be
+    await conn.query('UPDATE users SET password_hash = ?', [bcrypt.hashSync('password123', 4)]);
   } finally {
     await conn.end();
   }

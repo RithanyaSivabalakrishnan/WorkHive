@@ -71,7 +71,8 @@ saas-project/
 └── database/
     ├── schema.sql               # All tables (the single source of truth)
     ├── seed.sql                 # Sample data for development
-    └── saas_pm_triggers.sql     # Triggers and stored procedures
+    ├── saas_pm_triggers.sql     # Triggers and stored procedures
+    └── migrations/              # Changes for databases that already hold data
 ```
 
 ---

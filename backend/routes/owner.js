@@ -7,11 +7,12 @@ const jwt     = require('jsonwebtoken');
 const db      = require('../db');
 const auth    = require('../middleware/auth');
 const rbac    = require('../middleware/rbac');
+const { ownerLoginLimits } = require('../middleware/rateLimit');
 const router  = express.Router();
 const { PROGRESS_SQL } = require('../services/projects');
 
 // POST /api/owner/login — the only owner route open without a token
-router.post('/login', async (req, res) => {
+router.post('/login', ownerLoginLimits, async (req, res) => {
   const { OWNER_EMAIL, OWNER_PASSWORD_HASH } = process.env;
   if (!OWNER_EMAIL || !OWNER_PASSWORD_HASH) {
     return res.status(503).json({ success: false, error: 'The owner account is not set up.' });

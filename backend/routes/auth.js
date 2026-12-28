@@ -13,7 +13,27 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 const db = require('../db');
+const { createCode, useCode } = require('../services/codes');
+const { loginLimits, codeLimit, sendCodeLimit } = require('../middleware/rateLimit');
 const router = express.Router();
+
+const TOO_MANY_CODES = 'Too many codes requested. Please try again in an hour.';
+
+// Compared against when the email is unknown, so that answer takes as long as a wrong password.
+const NO_USER_HASH = bcrypt.hashSync('no such user', 12);
+
+const text = (value) => (typeof value === 'string' ? value.trim() : '');
+
+// Finds the active user whose work email and backup contact both match.
+async function findByContact(workEmail, contact) {
+  const [[user]] = await db.query(
+    `SELECT user_id, secondary_email, phone, CONCAT(first_name,' ',last_name) AS name
+     FROM users
+     WHERE email = ? AND (secondary_email = ? OR phone = ?) AND is_active = 1`,
+    [workEmail.toLowerCase(), contact, contact]
+  );
+  return user;
+}
 
 // ─── Email Transporter (for failed login security alerts) ─────────────────────
 const transporter = nodemailer.createTransport({
@@ -42,7 +62,6 @@ const PHONE_FORMAT = /^[+]?[\d\s\-()]{7,15}$/;
 
 // Returns { error } or { values } with the text trimmed and emails in lower case.
 function checkRegistration(body = {}) {
-  const text = (value) => (typeof value === 'string' ? value.trim() : '');
   const values = {
     org_name: text(body.org_name),
     admin_name: text(body.admin_name),
@@ -160,8 +179,9 @@ router.post('/register', async (req, res) => {
 
 // ─── POST /api/auth/forgot-password ──────────────────────────
 // Send reset link to secondary_email or phone (phone = log for now)
-router.post('/forgot-password', async (req, res) => {
-  const { work_email, identifier } = req.body;
+router.post('/forgot-password', sendCodeLimit, async (req, res) => {
+  const work_email = text(req.body?.work_email);
+  const identifier = text(req.body?.identifier);
 
   if (!work_email || !identifier) {
     return res.status(400).json({
@@ -171,35 +191,29 @@ router.post('/forgot-password', async (req, res) => {
   }
 
   try {
-    // ✅ Both work_email AND secondary/phone must belong to the same user
-    const [users] = await db.query(
-      `SELECT user_id, email, secondary_email, phone,
-              CONCAT(first_name,' ',last_name) AS name
-       FROM users
-       WHERE email = ?
-         AND (secondary_email = ? OR phone = ?)
-         AND is_active = 1`,
-      [work_email.toLowerCase(), identifier, identifier]
-    );
-
-    if (users.length === 0) {
+    const user = await findByContact(work_email, identifier);
+    if (!user) {
       return res.status(404).json({
         success: false,
         error: 'No account found. Make sure your work email and secondary contact match.'
       });
     }
 
-    const user = users[0];
-    const otp = Math.floor(100000 + Math.random() * 900000).toString();
-    const expiry = new Date(Date.now() + 15 * 60 * 1000);
+    // Text messages are not connected yet. While developing, the code is printed below;
+    // a live server must not write codes to its log.
+    const byEmail = user.secondary_email?.toLowerCase() === identifier.toLowerCase();
+    if (!byEmail && process.env.NODE_ENV === 'production') {
+      return res.status(400).json({
+        success: false,
+        error: 'Codes by phone are not available yet. Please use your secondary email.'
+      });
+    }
 
-    await db.query(
-      'UPDATE users SET reset_token=?, reset_token_expiry=? WHERE user_id=?',
-      [otp, expiry, user.user_id]
-    );
+    const otp = await createCode(user.user_id, 'reset_password', 15);
+    if (!otp) return res.status(429).json({ success: false, error: TOO_MANY_CODES });
 
     // Send to secondary email
-    if (user.secondary_email && user.secondary_email === identifier) {
+    if (byEmail) {
       try {
         await transporter.sendMail({
           from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
@@ -216,7 +230,6 @@ router.post('/forgot-password', async (req, res) => {
             </div>
           `
         });
-        console.log('✅ OTP sent to:', user.secondary_email);
       } catch (e) {
         console.error('❌ Email failed:', e.message);
         return res.status(500).json({ success: false, error: 'Failed to send OTP. Please try again.' });
@@ -224,7 +237,7 @@ router.post('/forgot-password', async (req, res) => {
     }
 
     // Send to phone (Twilio/MSG91)
-    if (user.phone && user.phone === identifier) {
+    if (!byEmail) {
       console.log(`📱 SMS OTP for ${user.phone}: ${otp}`);
       // TODO: Twilio integration
     }
@@ -243,10 +256,14 @@ router.post('/forgot-password', async (req, res) => {
 
 
 // ─── POST /api/auth/reset-password ───────────────────────────
-router.post('/reset-password', async (req, res) => {
-  const { identifier, otp, new_password } = req.body;
+// Body: { work_email, identifier, otp, new_password }
+router.post('/reset-password', codeLimit, async (req, res) => {
+  const work_email = text(req.body?.work_email);
+  const identifier = text(req.body?.identifier);
+  const otp = text(req.body?.otp);
+  const new_password = typeof req.body?.new_password === 'string' ? req.body.new_password : '';
 
-  if (!identifier || !otp || !new_password) {
+  if (!work_email || !identifier || !otp || !new_password) {
     return res.status(400).json({ success: false, error: 'All fields are required.' });
   }
   if (new_password.length < 8) {
@@ -254,26 +271,14 @@ router.post('/reset-password', async (req, res) => {
   }
 
   try {
-    const [users] = await db.query(
-      `SELECT user_id, reset_token, reset_token_expiry
-       FROM users
-       WHERE (secondary_email=? OR phone=?)
-         AND reset_token=?
-         AND reset_token_expiry > NOW()`,
-      [identifier, identifier, otp]
-    );
-
-    if (users.length === 0) {
+    const user = await findByContact(work_email, identifier);
+    if (!user || !(await useCode(user.user_id, 'reset_password', otp))) {
       return res.status(400).json({ success: false, error: 'Invalid or expired OTP. Please try again.' });
     }
 
-    const user = users[0];
     const password_hash = await bcrypt.hash(new_password, 12);
 
-    await db.query(
-      'UPDATE users SET password_hash=?, reset_token=NULL, reset_token_expiry=NULL WHERE user_id=?',
-      [password_hash, user.user_id]
-    );
+    await db.query('UPDATE users SET password_hash=? WHERE user_id=?', [password_hash, user.user_id]);
 
     res.json({ success: true, message: 'Password reset successfully. You can now log in.' });
   } catch (err) {
@@ -284,34 +289,39 @@ router.post('/reset-password', async (req, res) => {
 
 
 // ─── POST /api/auth/verify-2fa ────────────────────────────────
-// Called after login if user has 2FA enabled — verify OTP
-// ✅ Full verify-2fa route — clean version
-router.post('/verify-2fa', async (req, res) => {
-  const { user_id, otp } = req.body;
+// Second step of login when 2FA is on.
+// Body: { challenge, otp } — `challenge` comes from POST /login and proves that the
+// password step was passed, so a code alone is never enough.
+router.post('/verify-2fa', codeLimit, async (req, res) => {
+  const challenge = text(req.body?.challenge);
+  const otp = text(req.body?.otp);
+  if (!challenge || !otp)
+    return res.status(400).json({ success: false, error: 'challenge and otp are required.' });
 
-  if (!user_id || !otp)
-    return res.status(400).json({ success: false, error: 'user_id and otp are required.' });
+  const refuse = () => res.status(401).json({ success: false, error: 'Invalid or expired verification code.' });
+
+  let userId;
+  try {
+    const payload = jwt.verify(challenge, process.env.JWT_SECRET);
+    if (payload.purpose !== '2fa') return refuse(); // for example a normal login token
+    userId = payload.user_id;
+  } catch {
+    return refuse();
+  }
 
   try {
+    if (!(await useCode(userId, 'login', otp))) return refuse();
+
     const [[user]] = await db.query(
-      `SELECT u.user_id, u.reset_token, u.reset_token_expiry, u.tenant_id,
-              CONCAT(u.first_name,' ',u.last_name) AS name, u.email,
+      `SELECT u.user_id, u.tenant_id, CONCAT(u.first_name,' ',u.last_name) AS name, u.email,
               r.name AS role, t.name AS org_name, t.plan
        FROM users u
        JOIN roles r ON u.role_id = r.role_id
        JOIN tenants t ON u.tenant_id = t.tenant_id
-       WHERE u.user_id=? AND u.reset_token=? AND u.reset_token_expiry > NOW()`,
-      [user_id, otp]
+       WHERE u.user_id=? AND u.is_active=1`,
+      [userId]
     );
-
-    if (!user)
-      return res.status(401).json({ success: false, error: 'Invalid or expired verification code.' });
-
-    // Clear the OTP after successful use
-    await db.query(
-      'UPDATE users SET reset_token=NULL, reset_token_expiry=NULL WHERE user_id=?',
-      [user.user_id]
-    );
+    if (!user) return refuse();
 
     // Issue JWT — user is now fully authenticated
     const token = jwt.sign(
@@ -360,8 +370,9 @@ router.post('/verify-2fa', async (req, res) => {
 // ─── POST /api/auth/login ─────────────────────────────────────────────────────
 // Body: { email, password }
 // POST /api/auth/login
-router.post('/login', async (req, res) => {
-  const { email, password } = req.body;
+router.post('/login', loginLimits, async (req, res) => {
+  const email = text(req.body?.email).toLowerCase();
+  const password = typeof req.body?.password === 'string' ? req.body.password : '';
 
   if (!email || !password)
     return res.status(400).json({ success: false, error: 'Email and password are required.' });
@@ -379,25 +390,21 @@ router.post('/login', async (req, res) => {
       [email]
     );
 
-    if (!user)
+    // MySQL treats ú and u as equal. Accept only the exact email, or each spelling
+    // would get its own set of tries.
+    const known = user?.email.toLowerCase() === email;
+    const passwordMatch = await bcrypt.compare(password, known ? user.password_hash : NO_USER_HASH);
+    if (!known || !passwordMatch)
       return res.status(401).json({ success: false, error: 'Invalid email or password.' });
 
+    // Only after the password check, so strangers cannot learn which accounts exist
     if (!user.is_active)
       return res.status(403).json({ success: false, error: 'Your account has been deactivated.' });
 
-    const passwordMatch = await bcrypt.compare(password, user.password_hash);
-    if (!passwordMatch)
-      return res.status(401).json({ success: false, error: 'Invalid email or password.' });
-
     // ── 2FA CHECK ──────────────────────────────────────────────
     if (user.two_factor_enabled) {
-      const otp = Math.floor(100000 + Math.random() * 900000).toString();
-      const expiry = new Date(Date.now() + 10 * 60 * 1000); // 10 minutes
-
-      await db.query(
-        'UPDATE users SET reset_token=?, reset_token_expiry=? WHERE user_id=?',
-        [otp, expiry, user.user_id]
-      );
+      const otp = await createCode(user.user_id, 'login', 10);
+      if (!otp) return res.status(429).json({ success: false, error: TOO_MANY_CODES });
 
       // Send OTP to secondary email
       if (user.secondary_email) {
@@ -433,7 +440,7 @@ router.post('/login', async (req, res) => {
       return res.json({
         success: true,
         requires_2fa: true,
-        user_id: user.user_id,
+        challenge: jwt.sign({ user_id: user.user_id, purpose: '2fa' }, process.env.JWT_SECRET, { expiresIn: '10m' }),
         message: `A verification code has been sent to your secondary email.`
       });
     }

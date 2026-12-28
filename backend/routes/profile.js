@@ -4,6 +4,8 @@ const db       = require('../db');
 const bcrypt   = require('bcryptjs');
 const nodemailer = require('nodemailer');
 const authMiddleware = require('../middleware/auth');
+const { createCode, useCode } = require('../services/codes');
+const { passwordChangeLimit } = require('../middleware/rateLimit');
 
 const transporter = nodemailer.createTransport({
   host: 'smtp.gmail.com',
@@ -87,6 +89,11 @@ router.put('/security', async (req, res) => {
   const { secondary_email, phone, two_factor_enabled, otp } = req.body;
   const { email: work_email } = req.user;
 
+  // Login codes go to the secondary email. Without one, 2FA would lock the user out.
+  if (two_factor_enabled && !secondary_email) {
+    return res.status(400).json({ success: false, error: 'Add a secondary email before switching on two-step verification.' });
+  }
+
   if (secondary_email && secondary_email.toLowerCase() === work_email.toLowerCase()) {
     return res.status(400).json({ success: false, error: 'Secondary email must be different from your work email.' });
   }
@@ -110,16 +117,18 @@ router.put('/security', async (req, res) => {
 
     const [[user]] = await db.query('SELECT secondary_email, first_name FROM users WHERE user_id=?', [req.user.user_id]);
     
-    // Check if changing an existing secondary email
-    const changingSecondary = user.secondary_email && secondary_email && secondary_email.toLowerCase() !== user.secondary_email.toLowerCase();
+    // Changing or removing an existing secondary email needs a code sent to that address
+    const changingSecondary = user.secondary_email
+      && (secondary_email || '').toLowerCase() !== user.secondary_email.toLowerCase();
     
     if (changingSecondary) {
       if (!otp) {
         // Generate and send OTP
-        const newOtp = Math.floor(100000 + Math.random() * 900000).toString();
-        const expiry = new Date(Date.now() + 10 * 60 * 1000);
-        await db.query('UPDATE users SET reset_token=?, reset_token_expiry=? WHERE user_id=?', [newOtp, expiry, req.user.user_id]);
-        
+        const newOtp = await createCode(req.user.user_id, 'change_email', 10);
+        if (!newOtp) {
+          return res.status(429).json({ success: false, error: 'Too many codes requested. Please try again in an hour.' });
+        }
+
         try {
           await transporter.sendMail({
             from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
@@ -141,11 +150,9 @@ router.put('/security', async (req, res) => {
         return res.json({ success: true, requires_otp: true, message: 'OTP sent to your old secondary email.' });
       } else {
         // Verify OTP
-        const [[verify]] = await db.query('SELECT reset_token FROM users WHERE user_id=? AND reset_token=? AND reset_token_expiry > NOW()', [req.user.user_id, otp]);
-        if (!verify) {
+        if (!(await useCode(req.user.user_id, 'change_email', String(otp).trim()))) {
           return res.status(400).json({ success: false, error: 'Invalid or expired OTP.' });
         }
-        await db.query('UPDATE users SET reset_token=NULL, reset_token_expiry=NULL WHERE user_id=?', [req.user.user_id]);
       }
     }
 
@@ -161,8 +168,11 @@ router.put('/security', async (req, res) => {
 });
 
 // ── PUT /api/profile/password ─── Change password ────────────
-router.put('/password', async (req, res) => {
+router.put('/password', passwordChangeLimit, async (req, res) => {
   const { current_password, new_password, confirm_password } = req.body;
+  if (typeof current_password !== 'string' || typeof new_password !== 'string') {
+    return res.status(400).json({ success: false, error: 'All password fields are required.' });
+  }
 
   if (!current_password || !new_password || !confirm_password) {
     return res.status(400).json({ success: false, error: 'All password fields are required.' });
