@@ -1530,6 +1530,7 @@
                         <div class="avatar" style="width: 28px; height: 28px; font-size: 10px"
                           x-text="e.name?.[0]??'?'"></div>
                         <span x-text="e.name"></span>
+                        <span class="badge badge-pending" x-show="!e.is_active">Deactivated</span>
                       </td>
                       <td x-text="e.email"></td>
                       <td>
@@ -1537,9 +1538,11 @@
                       </td>
                       <td x-text="e.team_name ?? 'Unassigned'"></td>
                       <td style="display: flex; gap: var(--sp2);">
-                        <button class="btn-sm ghost" @click="openAssignTeam(e)" x-show="e.role!=='admin'">
+                        <button class="btn-sm ghost" @click="openAssignTeam(e)" x-show="e.role!=='admin' && e.is_active">
                           Assign Team
                         </button>
+                        <button class="btn-sm ghost" @click="setEmployeeActive(e, !e.is_active)" x-show="e.role!=='admin'"
+                          x-text="e.is_active ? 'Deactivate' : 'Reactivate'"></button>
                         <button class="btn-sm ghost" @click="deleteEmployee(e.user_id)" x-show="e.role!=='admin'"
                           style="color: var(--err); border-color: var(--bdr);">
                           Remove
@@ -2412,11 +2415,11 @@
         <select x-model="newTeam.manager_id">
           <option value="">
             Select manager (<span
-              x-text="employees.filter(e => e.role === 'manager' && !teams.some(team => team.manager_id === e.user_id)).length"></span>
+              x-text="employees.filter(e => e.role === 'manager' && e.is_active && !teams.some(team => team.manager_id === e.user_id)).length"></span>
             available)...
           </option>
           <template
-            x-for="e in employees.filter(e => e.role === 'manager' && !teams.some(team => team.manager_id === e.user_id))"
+            x-for="e in employees.filter(e => e.role === 'manager' && e.is_active && !teams.some(team => team.manager_id === e.user_id))"
             :key="e.user_id">
             <option :value="e.user_id" x-text="e.name + ' (' + e.email + ')'"></option>
           </template>
@@ -3038,10 +3041,25 @@
           }
         },
 
+        async setEmployeeActive(e, active) {
+          if (!active && !confirm(`Deactivate ${e.name}? They will be signed out at once. Their work is kept, and you can reactivate them later.`))
+            return;
+          try {
+            const res = await api(`/api/admin/employees/${e.user_id}/status`, {
+              method: "PATCH",
+              body: JSON.stringify({ is_active: active }),
+            });
+            this.toast(res.success ? res.message : res.error, res.success ? "success" : "error");
+            if (res.success) await this.loadAll();
+          } catch (err) {
+            this.toast("Network error", "error");
+          }
+        },
+
         async deleteEmployee(id) {
           if (
             !confirm(
-              "Permanently delete this employee? All their tasks, queries and team memberships will be removed. This cannot be undone.",
+              "Permanently delete this employee? Their queries and team membership will be removed and their tasks unassigned. This cannot be undone.",
             )
           )
             return;

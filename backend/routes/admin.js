@@ -8,7 +8,7 @@ const db = require('../db');
 const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const { PRIORITIES, STATUSES, PROGRESS_SQL, isRealDate, isAfterProjectEnd } = require('../services/projects');
-const { teamInTenant, userInTenant } = require('../services/ownership');
+const { teamInTenant, activeUserInTenant } = require('../services/ownership');
 const { withTransaction, lockTenantPlan } = require('../services/transaction');
 const PLAN_LIMITS = require('../middleware/planLimits');
 
@@ -229,6 +229,37 @@ res.status(500).json({ success: false, error: 'Failed to create user.' });
 }
 });
 
+// ── PATCH /api/admin/employees/:id/status ────────────────────────────────────
+// Body: { is_active: true | false }. Keeps the person's work, unlike deleting them.
+router.patch('/employees/:id/status', async (req, res) => {
+  const { is_active } = req.body;
+  if (typeof is_active !== 'boolean') {
+    return res.status(400).json({ success: false, error: 'is_active must be true or false.' });
+  }
+  try {
+    const [[user]] = await db.query(
+      `SELECT r.name AS role FROM users u JOIN roles r ON u.role_id = r.role_id
+       WHERE u.user_id=? AND u.tenant_id=?`,
+      [req.params.id, req.user.tenant_id]
+    );
+    if (!user) return res.status(404).json({ success: false, error: 'Employee not found.' });
+    // Without this, the last admin could lock the whole company out
+    if (user.role === 'admin') {
+      return res.status(403).json({ success: false, error: 'Admins cannot be deactivated.' });
+    }
+
+    // Raising token_version keeps old sessions closed even after the person is reactivated
+    await db.query(
+      'UPDATE users SET is_active=?, token_version=token_version+1 WHERE user_id=? AND tenant_id=?',
+      [is_active, req.params.id, req.user.tenant_id]
+    );
+    res.json({ success: true, message: is_active ? 'Account reactivated.' : 'Account deactivated.' });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to update the account.' });
+  }
+});
+
 // ── DELETE /api/admin/employees/:id ─────────────────────────────────────────
 router.delete('/employees/:id', async (req, res) => {
 const userId = parseInt(req.params.id);
@@ -263,8 +294,15 @@ res.json({ success: true, message: 'Employee permanently deleted.' });
 
 } catch (err) {
 await conn.rollback();
+// A team or task still points to this person, so MySQL refused the delete
+if (err.code === 'ER_ROW_IS_REFERENCED_2') {
+return res.status(409).json({
+success: false,
+error: 'This person manages a team or has created tasks, so they cannot be deleted. Deactivate them instead.',
+});
+}
 console.error('Delete employee error:', err);
-res.status(500).json({ success: false, error: 'Failed to delete employee: ' + err.message });
+res.status(500).json({ success: false, error: 'Failed to delete employee.' });
 } finally {
 conn.release();
 }
@@ -303,7 +341,7 @@ return res.status(400).json({ success: false, error: 'team_name and manager_id a
 }
 
 try {
-if (!(await userInTenant(manager_id, req.user.tenant_id, 'manager'))) {
+if (!(await activeUserInTenant(manager_id, req.user.tenant_id, 'manager'))) {
 return res.status(400).json({ success: false, error: 'Manager not found.' });
 }
 
@@ -355,7 +393,7 @@ try {
 if (!(await teamInTenant(req.params.id, req.user.tenant_id))) {
 return res.status(404).json({ success: false, error: 'Team not found.' });
 }
-if (!(await userInTenant(user_id, req.user.tenant_id))) {
+if (!(await activeUserInTenant(user_id, req.user.tenant_id))) {
 return res.status(400).json({ success: false, error: 'User not found.' });
 }
 

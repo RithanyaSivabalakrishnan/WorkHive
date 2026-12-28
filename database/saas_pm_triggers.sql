@@ -268,9 +268,9 @@ BEGIN
       LEAVE main_block;
     END IF;
 
-    -- 2. So must the person the task is assigned to
+    -- 2. So must the person the task is assigned to, and they must be active
     IF p_assigned_to IS NOT NULL
-       AND NOT EXISTS (SELECT 1 FROM users WHERE user_id = p_assigned_to AND tenant_id = p_tenant_id) THEN
+       AND NOT EXISTS (SELECT 1 FROM users WHERE user_id = p_assigned_to AND tenant_id = p_tenant_id AND is_active = 1) THEN
       SET p_error = 'Assigned user not found.';
       LEAVE main_block;
     END IF;

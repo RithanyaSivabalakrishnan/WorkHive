@@ -121,12 +121,12 @@ router.put('/tasks/:id/assign', async (req, res) => {
   try {
     // Verify role of the recipient
     const [[recipient]] = await db.query(
-      'SELECT r.name FROM users u JOIN roles r ON u.role_id = r.role_id WHERE u.user_id = ? AND u.tenant_id = ?',
+      'SELECT r.name FROM users u JOIN roles r ON u.role_id = r.role_id WHERE u.user_id = ? AND u.tenant_id = ? AND u.is_active = 1',
       [user_id, req.user.tenant_id]
     );
 
     if (!recipient || recipient.name !== 'employee') {
-      return res.status(403).json({ success: false, error: 'Tasks can only be assigned to employees.' });
+      return res.status(403).json({ success: false, error: 'Tasks can only be assigned to active employees.' });
     }
 
     const [result] = await db.query(

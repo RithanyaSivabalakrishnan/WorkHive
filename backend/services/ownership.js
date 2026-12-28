@@ -16,14 +16,15 @@ async function teamInTenant(teamId, tenantId) {
   return rows.length > 0;
 }
 
+// Only active users, because this is asked before giving someone a team.
 // Pass a role ('manager', 'employee') to also require that role.
-async function userInTenant(userId, tenantId, role = null) {
+async function activeUserInTenant(userId, tenantId, role = null) {
   const [rows] = await db.query(
     `SELECT 1 FROM users u JOIN roles r ON u.role_id = r.role_id
-     WHERE u.user_id = ? AND u.tenant_id = ? AND (? IS NULL OR r.name = ?)`,
+     WHERE u.user_id = ? AND u.tenant_id = ? AND u.is_active = 1 AND (? IS NULL OR r.name = ?)`,
     [userId, tenantId, role, role]
   );
   return rows.length > 0;
 }
 
-module.exports = { projectInTenant, teamInTenant, userInTenant };
+module.exports = { projectInTenant, teamInTenant, activeUserInTenant };
