@@ -9,6 +9,8 @@ const router = express.Router();
 const authMiddleware = require('../middleware/auth');
 const { PRIORITIES, STATUSES, PROGRESS_SQL, isRealDate, isAfterProjectEnd } = require('../services/projects');
 const { teamInTenant, userInTenant } = require('../services/ownership');
+const { withTransaction, lockTenantPlan } = require('../services/transaction');
+const PLAN_LIMITS = require('../middleware/planLimits');
 
 // ── GET /api/admin/projects ──────────────────────────────────────────────────
 router.get('/projects', async (req, res) => {
@@ -41,30 +43,27 @@ const { name, description, type, priority, estimated_end_date, team_id } = req.b
 if (!name) return res.status(400).json({ success: false, error: 'Project name is required.' });
 
 try {
-  // Resolve plan limit
-  const [[tenant]] = await db.query('SELECT plan FROM tenants WHERE tenant_id=?', [req.user.tenant_id]);
-  const PLAN_LIMITS = require('../middleware/planLimits');
-  const limits = PLAN_LIMITS[tenant.plan] || PLAN_LIMITS['free'];
-  const maxProjects = limits.projects ?? -1;
+  const out = await withTransaction(async (conn) => {
+    const plan = await lockTenantPlan(conn, req.user.tenant_id);
+    const { projects: maxProjects } = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
 
-  // Call stored procedure
-  await db.query('SET @pid=0, @err=""');
-  await db.query(
-    `CALL sp_create_project(?, ?, ?, ?, ?, ?, ?, ?, ?, @pid, @err)`,
-    [
-      req.user.tenant_id,
-      name,
-      description || null,
-      type || null,
-      priority || 'medium',
-      estimated_end_date || null,
-      team_id || null,
-      req.user.user_id,
-      maxProjects,
-    ]
-  );
-
-  const [[out]] = await db.query('SELECT @pid AS project_id, @err AS error');
+    await conn.query(
+      'CALL sp_create_project(?, ?, ?, ?, ?, ?, ?, ?, ?, @pid, @err)',
+      [
+        req.user.tenant_id,
+        name,
+        description || null,
+        type || null,
+        priority || 'medium',
+        estimated_end_date || null,
+        team_id || null,
+        req.user.user_id,
+        maxProjects,
+      ]
+    );
+    const [[result]] = await conn.query('SELECT @pid AS project_id, @err AS error');
+    return result;
+  });
 
   if (out.error) {
     let statusCode = 409;
@@ -186,26 +185,6 @@ return res.status(400).json({ success: false, error: 'All fields required.' });
 }
 
 try {
-const [[tenant]] = await db.query(
-'SELECT plan FROM tenants WHERE tenant_id=?',
-[req.user.tenant_id]
-);
-const PLAN_LIMITS = require('../middleware/planLimits');
-const limits = PLAN_LIMITS[tenant.plan] || PLAN_LIMITS['free'];
-
-if (limits.users !== -1) {
-const [[{ userCount }]] = await db.query(
-'SELECT COUNT(*) AS userCount FROM users WHERE tenant_id=?',
-[req.user.tenant_id]
-);
-if (userCount >= limits.users) {
-return res.status(403).json({
-success: false,
-error: `Your ${tenant.plan} plan allows a maximum of ${limits.users} users. Please upgrade to add more.`
-});
-}
-}
-
 const [exists] = await db.query('SELECT user_id FROM users WHERE email=?', [email]);
 if (exists.length > 0) return res.status(409).json({ success: false, error: 'Email already exists.' });
 
@@ -216,12 +195,32 @@ const roleMap = { admin: 1, manager: 2, employee: 3 };
 const role_id = roleMap[role] || 3;
 const password_hash = await bcrypt.hash(password, 12);
 
-const [result] = await db.query(
+// The slow hashing is done above, so the company's row is locked only briefly.
+const out = await withTransaction(async (conn) => {
+const plan = await lockTenantPlan(conn, req.user.tenant_id);
+const { users: maxUsers } = PLAN_LIMITS[plan] || PLAN_LIMITS.free;
+
+if (maxUsers !== -1) {
+const [[{ userCount }]] = await conn.query(
+'SELECT COUNT(*) AS userCount FROM users WHERE tenant_id=?',
+[req.user.tenant_id]
+);
+if (userCount >= maxUsers) {
+return { error: `Your ${plan} plan allows a maximum of ${maxUsers} users. Please upgrade to add more.` };
+}
+}
+
+const [result] = await conn.query(
 'INSERT INTO users (tenant_id, role_id, first_name, last_name, email, password_hash) VALUES (?, ?, ?, ?, ?, ?)',
 [req.user.tenant_id, role_id, first_name, last_name, email, password_hash]
 );
-res.status(201).json({ success: true, message: `${role} created.`, data: { user_id: result.insertId } });
+return { user_id: result.insertId };
+});
+if (out.error) return res.status(403).json({ success: false, error: out.error });
+
+res.status(201).json({ success: true, message: `${role} created.`, data: { user_id: out.user_id } });
 } catch (err) {
+if (err.code === 'ER_DUP_ENTRY') return res.status(409).json({ success: false, error: 'Email already exists.' });
 console.error(err);
 res.status(500).json({ success: false, error: 'Failed to create user.' });
 }
@@ -400,22 +399,23 @@ try {
     return res.status(400).json({ success: false, error: 'Task deadline cannot be after the project deadline.' });
   }
 
-  await db.query('SET @tid=0, @err=""');
-  await db.query(
-    `CALL sp_create_task(?, ?, ?, ?, ?, ?, ?, ?, @tid, @err)`,
-    [
-      req.user.tenant_id,
-      project_id,
-      req.user.user_id,
-      assigned_to || null,
-      name,
-      description || null,
-      priority || 'medium',
-      deadline || null,
-    ]
-  );
-
-  const [[out]] = await db.query('SELECT @tid AS task_id, @err AS error');
+  const out = await withTransaction(async (conn) => {
+    await conn.query(
+      'CALL sp_create_task(?, ?, ?, ?, ?, ?, ?, ?, @tid, @err)',
+      [
+        req.user.tenant_id,
+        project_id,
+        req.user.user_id,
+        assigned_to || null,
+        name,
+        description || null,
+        priority || 'medium',
+        deadline || null,
+      ]
+    );
+    const [[result]] = await conn.query('SELECT @tid AS task_id, @err AS error');
+    return result;
+  });
 
   if (out.error) {
     return res.status(400).json({ success: false, error: out.error });
@@ -457,13 +457,6 @@ res.status(500).json({ success: false, error: 'Failed to fetch insights.' });
 });
 
 // GET /api/admin/subscription
-const PLAN_LIMITS = {
-'free': { users: 3, projects: 5 },
-'pro': { users: 20, projects: 50 },
-'ultra': { users: 100, projects: 200 },
-'enterprise': { users: -1, projects: -1 },
-};
-
 router.get('/subscription', authMiddleware, async (req, res) => {
 try {
 const tenant_id = req.user.tenant_id;

@@ -64,6 +64,12 @@ BEGIN
   DECLARE v_tenant_id INT;
   SELECT tenant_id INTO v_tenant_id FROM projects WHERE project_id = NEW.project_id;
 
+  -- Write the log before the totals. The log's foreign key locks the tenants row, and
+  -- creating a project locks tenants first, then the totals. If two transactions take
+  -- the same locks in opposite orders, each can end up waiting for the other (deadlock).
+  INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
+  VALUES (v_tenant_id, 'CREATE', 'task', NEW.task_id, NEW.assigned_by);
+
   INSERT INTO analytics_summary (
     tenant_id, total_projects, active_projects,
     total_tasks, completed_tasks, pending_tasks, inprogress_tasks,
@@ -81,9 +87,6 @@ BEGIN
     completed_tasks  = completed_tasks  + IF(NEW.status = 'completed',   1, 0),
     pending_tasks    = pending_tasks    + IF(NEW.status = 'pending',     1, 0),
     inprogress_tasks = inprogress_tasks + IF(NEW.status = 'in_progress', 1, 0);
-
-  INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
-  VALUES (v_tenant_id, 'CREATE', 'task', NEW.task_id, NEW.assigned_by);
 END$$
 
 -- ============================================================
@@ -113,6 +116,12 @@ BEGIN
   IF OLD.status != NEW.status THEN
     SELECT tenant_id INTO v_tenant_id FROM projects WHERE project_id = NEW.project_id;
 
+    -- Log first, totals second: same lock order as trg_after_task_insert
+    IF NEW.status = 'completed' THEN
+      INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
+      VALUES (v_tenant_id, 'COMPLETE', 'task', NEW.task_id, NEW.assigned_to);
+    END IF;
+
     UPDATE analytics_summary
     SET
       completed_tasks  = completed_tasks
@@ -125,11 +134,6 @@ BEGIN
         + IF(NEW.status = 'in_progress', 1, 0)
         - IF(OLD.status = 'in_progress', 1, 0)
     WHERE tenant_id = v_tenant_id;
-
-    IF NEW.status = 'completed' THEN
-      INSERT INTO activity_logs (tenant_id, action, entity_type, entity_id, actor_id)
-      VALUES (v_tenant_id, 'COMPLETE', 'task', NEW.task_id, NEW.assigned_to);
-    END IF;
   END IF;
 END$$
 
