@@ -1,0 +1,49 @@
+# Runs the app and MySQL together, with sample data:  docker compose up --build
+# For your own computer only: the passwords here are public.
+
+services:
+  db:
+    image: mysql:8.4
+    command: --default-time-zone=+05:30 # so the times in the sample data are Indian time
+    environment:
+      MYSQL_ROOT_PASSWORD: local-root-password
+      MYSQL_DATABASE: saas_pm
+      MYSQL_USER: workhive # the app's own user: it can use saas_pm and nothing else
+      MYSQL_PASSWORD: local-password
+    volumes:
+      - db-data:/var/lib/mysql
+      # MySQL runs these in name order, but only when the database is empty
+      - ./database/schema.sql:/docker-entrypoint-initdb.d/1-schema.sql:ro
+      - ./database/seed.sql:/docker-entrypoint-initdb.d/2-seed.sql:ro
+      - ./database/saas_pm_triggers.sql:/docker-entrypoint-initdb.d/3-triggers.sql:ro
+    healthcheck:
+      # 127.0.0.1 and not localhost: this address opens only after the files above have run
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "--silent"]
+      interval: 5s
+      retries: 30
+
+  app:
+    build: .
+    init: true # lets Ctrl+C stop Node at once
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:3000:3000" # open to this computer only
+    environment:
+      NODE_ENV: development
+      DB_HOST: db
+      DB_USER: workhive
+      DB_PASSWORD: local-password
+      DB_NAME: saas_pm
+      DB_PRIVATE_NETWORK: "true"
+      JWT_SECRET: local-only-secret
+      JWT_EXPIRES_IN: 7d
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/health').then((r) => process.exit(r.ok ? 0 : 1), () => process.exit(1))"]
+      start_period: 60s
+      start_interval: 2s
+      interval: 1m
+
+volumes:
+  db-data:

@@ -41,6 +41,8 @@
 
 ```
 saas-project/
+├── Dockerfile                   # Builds the app image: API and web pages
+├── docker-compose.yml           # Runs the app and MySQL together
 ├── backend/
 │   ├── middleware/
 │   │   ├── auth.js              # JWT verification
@@ -74,6 +76,23 @@ saas-project/
     ├── saas_pm_triggers.sql     # Triggers and stored procedures
     └── migrations/              # Changes for databases that already hold data
 ```
+
+---
+
+## Quick Start with Docker
+
+With [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, start the app and MySQL together from the main folder:
+
+```bash
+docker compose up --build
+```
+
+Open http://localhost:3000 and log in as `arun@techcorp.com` with the password `password123` (sample data).
+
+- Stop with `Ctrl+C`. Your data is kept for next time.
+- `docker compose down -v` deletes the data. Use it after changing `schema.sql` or `seed.sql`.
+- Emails and the owner page are not set up here. For those, follow the steps below.
+- For local use only: the passwords in `docker-compose.yml` are public.
 
 ---
 

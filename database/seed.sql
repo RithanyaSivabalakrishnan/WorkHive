@@ -8,6 +8,7 @@
 -- ═══════════════════════════════════════════════════════════
 
 USE saas_pm;
+SET NAMES utf8mb4; -- this file contains non-English characters
 SET FOREIGN_KEY_CHECKS = 0;
 
 TRUNCATE TABLE leave_requests;

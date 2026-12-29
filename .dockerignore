@@ -1,0 +1,9 @@
+# Start with nothing, then add only what the image needs.
+# This keeps secrets (.env), node_modules and Git history out of it.
+*
+!backend
+!frontend
+**/.env*
+**/node_modules
+backend/tests
+backend/__mocks__

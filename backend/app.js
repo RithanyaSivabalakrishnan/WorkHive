@@ -47,6 +47,9 @@ app.use(cors({
   credentials: true,
 }));
 
+// The web pages. Only the frontend folder is public.
+app.use(express.static(path.join(__dirname, '../frontend'), { index: 'landing.html' }));
+
 // Parse incoming JSON request bodies
 app.use(express.json());
 

@@ -23,8 +23,10 @@ const pool = mysql.createPool({
   dateStrings:       ['DATE'], // Return DATE as '2026-06-30'; a JS Date would shift it to the day before in JSON
   charset:           'utf8mb4',
   // MySQL 8 sends a public key to protect the password at login. Accept it without
-  // TLS only from this computer; a remote database must use an encrypted connection.
-  allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost'),
+  // TLS only from this computer, or where docker-compose.yml says the network is private;
+  // a remote database must use an encrypted connection.
+  allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost')
+    || process.env.DB_PRIVATE_NETWORK === 'true',
   multipleStatements: false,  // Security: prevent SQL injection via multiple statements
 });
 
