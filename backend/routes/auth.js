@@ -48,7 +48,7 @@ const transporter = nodemailer.createTransport({
 });
 
 // ── Verify on startup ──────────────────────────────────────────
-transporter.verify((error, success) => {
+transporter.verify((error) => {
   if (error) {
     console.error('❌ Mailer config error:', error.message);
   } else {

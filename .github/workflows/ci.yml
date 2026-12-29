@@ -1,0 +1,66 @@
+# Runs on every push to main and on every pull request
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Lint and test (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false # let the other version finish, to see if only one is broken
+      matrix:
+        node: [24, 26]
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: ci-password # a throwaway database, deleted after the run
+        ports:
+          - 3306:3306
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 --silent"
+          --health-interval=5s
+          --health-retries=30
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DB_HOST: 127.0.0.1
+      DB_USER: root
+      DB_PASSWORD: ci-password
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - run: npm ci
+      - run: npm run lint
+      - run: npm test
+
+  docker:
+    name: Start with Docker and log in
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Start the app and MySQL
+        run: docker compose up --build --detach --wait --wait-timeout 240
+      - name: Open the login page
+        run: curl --fail --silent --show-error --output /dev/null http://localhost:3000/login.html
+      - name: Log in as a sample user
+        run: >-
+          curl --fail --silent --show-error --output /dev/null http://localhost:3000/api/auth/login
+          --json '{"email":"arun@techcorp.com","password":"password123"}'
+      - name: Show the logs if something failed
+        if: failure()
+        run: docker compose logs

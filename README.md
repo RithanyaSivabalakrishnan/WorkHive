@@ -2,6 +2,7 @@
 
 > Multi-tenant SaaS platform with role-based access control, attendance tracking, project/task management, leave approvals, and subscription billing.
 
+[![CI](https://github.com/RithanyaSivabalakrishnan/WorkHive/actions/workflows/ci.yml/badge.svg)](https://github.com/RithanyaSivabalakrishnan/WorkHive/actions/workflows/ci.yml)
 ![Version](https://img.shields.io/badge/version-1.0.0-blue)
 ![License](https://img.shields.io/badge/license-MIT-green)
 ![Node](https://img.shields.io/badge/node-v14+-brightgreen)
@@ -413,8 +414,11 @@ npm run dev
 
 ```bash
 cd backend
+npm run lint   # finds likely mistakes without running the code
 npm test
 ```
+
+GitHub runs both on every push to `main` and on every pull request, and also starts the Docker setup and logs in (`.github/workflows/ci.yml`).
 
 MySQL must be running and `backend/.env` must exist. The tests build their own `saas_pm_test` database and never use `saas_pm`, so your MySQL user needs permission to create databases. No emails are sent.
 
