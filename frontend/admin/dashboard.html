@@ -741,9 +741,6 @@
     }
 
     @media (max-width: 768px) {
-      .sidebar {
-        display: none;
-      }
 
       .chart-grid {
         grid-template-columns: 1fr;
@@ -1099,6 +1096,7 @@
       .kpi, .chart-card { transition: none !important; }
     }
 </style>
+<link rel="stylesheet" href="../css/mobile-nav.css">
 </head>
 
 <body x-data="adminApp()" @keydown.escape="closeModal()" @open-plans.window="tab = 'billing'; showUpgradeModal = true">
@@ -2341,35 +2339,9 @@
     </template>
   </div>
 
+  <script src="../js/api.js"></script>
   <script src="../js/subscription-check.js"></script>
   <script>
-    const API = "http://localhost:3000";
-    function getToken() {
-      return localStorage.getItem("token");
-    }
-    function getUser() {
-      try {
-        return JSON.parse(localStorage.getItem("user"));
-      } catch {
-        return null;
-      }
-    }
-    async function api(path, opts = {}) {
-      const res = await fetch(API + path, {
-        ...opts,
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: "Bearer " + getToken(),
-          ...opts.headers,
-        },
-      });
-      const data = await res.json();
-      if (res.status === 401) {
-        location.href = "../login.html";
-      }
-      return data;
-    }
-
     // Global date formatter — use everywhere dates are displayed
     function formatDate(dateStr) {
       if (!dateStr) return "—";
@@ -2497,10 +2469,7 @@
         },
 
         async init() {
-          if (!getToken()) {
-            location.href = "../login.html";
-            return;
-          }
+          if (!getToken()) return signOut();
           await this.loadAll();
           this.fetchNotifications();
           this.$nextTick(() => {
@@ -2972,9 +2941,7 @@
         },
 
         logout() {
-          localStorage.removeItem("token");
-          localStorage.removeItem("user");
-          location.href = "../login.html";
+          signOut();
         },
 
         initCalendar() {
@@ -3109,6 +3076,7 @@
     })();
     lucide.createIcons();
   </script>
+  <script src="../js/mobile-nav.js"></script>
 </body>
 
 </html>

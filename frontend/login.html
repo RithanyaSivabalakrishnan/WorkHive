@@ -737,6 +737,7 @@ input{font:inherit;color:inherit;}
   </div><!-- /login-wrap -->
 </div><!-- /page-wrap -->
 
+<script src="js/api.js"></script>
 <script>
 function loginApp() {
   return {
@@ -760,15 +761,13 @@ function loginApp() {
       if(!this.validate())return;
       this.loading=true;
       try {
-        const res=await fetch('http://localhost:3000/api/auth/login',{
-          method:'POST',headers:{'Content-Type':'application/json'},
+        const data=await api('/api/auth/login',{
+          method:'POST',auth:false,
           body:JSON.stringify({email:this.form.email,password:this.form.password})
         });
-        const data=await res.json();
-        if(!res.ok)throw new Error(data.error||'Login failed');
+        if(!data.success)throw new Error(data.error||'Login failed');
         if(data.requires_2fa){this.twoFaChallenge=data.challenge;this.twoFaOtp='';this.screen='verify2fa';return;}
-        localStorage.setItem('token',data.data.token);
-        localStorage.setItem('user',JSON.stringify(data.data.user));
+        saveSession(data.data);
         const role=data.data.user.role;
         if(role==='admin')location.href='admin/dashboard.html';
         else if(role==='manager')location.href='manager/dashboard.html';
@@ -782,14 +781,12 @@ function loginApp() {
       if(!this.twoFaOtp.trim()){this.apiError='Enter the OTP sent to your secondary email.';return;}
       this.loading=true;
       try {
-        const res=await fetch('http://localhost:3000/api/auth/verify-2fa',{
-          method:'POST',headers:{'Content-Type':'application/json'},
+        const data=await api('/api/auth/verify-2fa',{
+          method:'POST',auth:false,
           body:JSON.stringify({challenge:this.twoFaChallenge,otp:this.twoFaOtp})
         });
-        const data=await res.json();
-        if(!res.ok)throw new Error(data.error);
-        localStorage.setItem('token',data.data.token);
-        localStorage.setItem('user',JSON.stringify(data.data.user));
+        if(!data.success)throw new Error(data.error);
+        saveSession(data.data);
         const role=data.data.user.role;
         if(role==='admin')location.href='admin/dashboard.html';
         else if(role==='manager')location.href='manager/dashboard.html';
@@ -809,12 +806,11 @@ function loginApp() {
       if(this.forgotId.toLowerCase()===this.forgotWorkEmail.toLowerCase()){this.apiError='Secondary email cannot be the same as your work email.';return;}
       this.loading=true;
       try {
-        const res=await fetch('http://localhost:3000/api/auth/forgot-password',{
-          method:'POST',headers:{'Content-Type':'application/json'},
+        const data=await api('/api/auth/forgot-password',{
+          method:'POST',auth:false,
           body:JSON.stringify({work_email:this.forgotWorkEmail.trim(),identifier:this.forgotId.trim()})
         });
-        const data=await res.json();
-        if(!res.ok||!data.success){this.apiError=data.error;return;}
+        if(!data.success){this.apiError=data.error;return;}
         this.successMsg=data.message;
         this.screen='otp';
       }catch(err){this.apiError='Network error. Please check your connection.';}
@@ -840,12 +836,11 @@ function loginApp() {
       if(this.newPassword.length<8){this.apiError='Password must be at least 8 characters.';return;}
       this.loading=true;
       try {
-        const res=await fetch('http://localhost:3000/api/auth/reset-password',{
-          method:'POST',headers:{'Content-Type':'application/json'},
+        const data=await api('/api/auth/reset-password',{
+          method:'POST',auth:false,
           body:JSON.stringify({work_email:this.forgotWorkEmail.trim(),identifier:this.forgotId.trim(),otp:this.otpCode,new_password:this.newPassword})
         });
-        const data=await res.json();
-        if(!res.ok)throw new Error(data.error);
+        if(!data.success)throw new Error(data.error);
         this.successMsg=data.message+' Redirecting to login...';
         this.screen='login';
         setTimeout(()=>{this.successMsg='';},3000);

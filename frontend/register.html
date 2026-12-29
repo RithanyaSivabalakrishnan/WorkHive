@@ -643,6 +643,7 @@
     </div>
   </div>
 
+  <script src="js/api.js"></script>
   <script>
     /* ── Alpine app ── */
     function registerApp() {
@@ -684,9 +685,9 @@
           if (!this.validate()) return;
           this.loading = true;
           try {
-            const res = await fetch('http://localhost:3000/api/auth/register', {
+            const data = await api('/api/auth/register', {
               method: 'POST',
-              headers: {'Content-Type':'application/json'},
+              auth: false,
               body: JSON.stringify({
                 org_name: this.form.orgname,
                 admin_name: this.form.firstname + ' ' + this.form.lastname,
@@ -697,8 +698,7 @@
                 two_factor_enabled: this.form.twofactorenabled,
               }),
             });
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error || 'Registration failed');
+            if (!data.success) throw new Error(data.error || 'Registration failed');
             this.showSuccess = true;
             setTimeout(() => location.href = 'login.html', 2500);
           } catch(err) {

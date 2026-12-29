@@ -297,7 +297,6 @@
 
       /* Responsive */
       @media (max-width: 768px) {
-        .sidebar { display: none; }
         .content { padding: var(--sp5); }
         .task-grid { grid-template-columns: 1fr; }
       }
@@ -449,7 +448,8 @@
     }
 
   </style>
-  </head>
+  <link rel="stylesheet" href="../css/mobile-nav.css">
+</head>
   <body x-data="employeeApp()" @keydown.escape="modal = ''">
 
   <!-- ══ 3D Particle Network Background ══ -->
@@ -776,7 +776,7 @@
             </div>
 
             <!-- History card -->
-            <div class="section fade-in-up">
+            <div class="section fade-in-up wide-list">
               <!-- Column header row -->
               <div style="display:grid;grid-template-columns:1fr 120px 120px 80px;gap:var(--sp3);padding:var(--sp3) var(--sp6);border-bottom:1px solid var(--div);background:oklch(from var(--pr) l c h / 0.03);">
                 <div style="font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:0.06em;color:var(--txtm);">Date</div>
@@ -1150,21 +1150,8 @@
     </div>
       </template>
 
+    <script src="../js/api.js"></script>
     <script>
-      const API = 'http://localhost:3000';
-      function getToken() { return localStorage.getItem('token'); }
-      function getUser() { try { return JSON.parse(localStorage.getItem('user')); } catch { return null; } }
-
-      async function api(path, opts = {}) {
-        const res = await fetch(API + path, {
-          ...opts,
-          headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + getToken(), ...(opts.headers || {}) }
-        });
-        const data = await res.json();
-        if (res.status === 401) { location.href = '../login.html'; }
-        return data;
-      }
-
       function formatDate(dateStr) {
         if (!dateStr) return '';
         const date = new Date(dateStr);
@@ -1252,7 +1239,7 @@
           },
 
           async init() {
-            if (!getToken()) { location.href = '../login.html'; return; }
+            if (!getToken()) return signOut();
             await this.loadAll();
             this.fetchNotifications();
             this.$nextTick(() => {
@@ -1444,9 +1431,7 @@
           },
 
           logout() {
-            localStorage.removeItem('token');
-            localStorage.removeItem('user');
-            location.href = '../login.html';
+            signOut();
           },
 
           initCalendar() {
@@ -1674,5 +1659,6 @@
 
       lucide.createIcons();
     </script>
-  </body>
+  <script src="../js/mobile-nav.js"></script>
+</body>
 </html>

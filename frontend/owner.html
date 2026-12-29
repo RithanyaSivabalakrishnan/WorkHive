@@ -381,8 +381,9 @@
   </div>
 </main>
 
+<script src="js/api.js"></script>
 <script>
-const API = 'http://localhost:3000';
+// The owner has a separate login, kept in sessionStorage, so this page uses only API_URL
 
 function ownerApp() {
   return {
@@ -431,7 +432,7 @@ function ownerApp() {
       this.loginError = '';
       this.signingIn = true;
       try {
-        const res = await fetch(`${API}/api/owner/login`, {
+        const res = await fetch(`${API_URL}/api/owner/login`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(this.loginForm)
@@ -461,8 +462,8 @@ function ownerApp() {
       try {
         const headers = { Authorization: `Bearer ${this.token}` };
         const [res, billsRes] = await Promise.all([
-          fetch(`${API}/api/owner/organisations`, { headers }),
-          fetch(`${API}/api/owner/bills`, { headers })
+          fetch(`${API_URL}/api/owner/organisations`, { headers }),
+          fetch(`${API_URL}/api/owner/bills`, { headers })
         ]);
         if (res.status === 401 || res.status === 403) {
           this.logout('Your session has ended. Please sign in again.');
@@ -489,7 +490,7 @@ function ownerApp() {
       this.savingBill = b.id;
       this.billError = '';
       try {
-        const res = await fetch(`${API}/api/owner/bills/${b.id}/paid`, {
+        const res = await fetch(`${API_URL}/api/owner/bills/${b.id}/paid`, {
           method: 'POST',
           headers: { Authorization: `Bearer ${this.token}` }
         });

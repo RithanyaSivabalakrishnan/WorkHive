@@ -1823,6 +1823,7 @@
     </div>
     <!-- end page-wrap -->
 
+    <script src="../js/api.js"></script>
     <script>
       function profileApp() {
         return {
@@ -1877,7 +1878,7 @@
 
           async init() {
             // Apply saved theme
-            const user = JSON.parse(localStorage.getItem("user") || "{}");
+            const user = getUser() ?? {};
             if (!user.user_id) {
               location.href = "../login.html";
               return;
@@ -1889,15 +1890,7 @@
 
           async fetchProfile() {
             try {
-              const token = localStorage.getItem("token");
-              const res = await fetch("http://localhost:3000/api/profile", {
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              if (res.status === 401) {
-                location.href = "../login.html";
-                return;
-              }
-              const data = await res.json();
+              const data = await api("/api/profile");
               if (!data.success) throw new Error(data.error);
               this.profile = data.data;
               // Populate forms
@@ -1930,16 +1923,10 @@
             }
             this.saving = true;
             try {
-              const token = localStorage.getItem("token");
-              const res = await fetch("http://localhost:3000/api/profile", {
+              const data = await api("/api/profile", {
                 method: "PUT",
-                headers: {
-                  "Content-Type": "application/json",
-                  Authorization: `Bearer ${token}`,
-                },
                 body: JSON.stringify(this.form),
               });
-              const data = await res.json();
               if (!data.success) throw new Error(data.error);
               this.success = data.message;
               this.profile.first_name = this.form.first_name;
@@ -1947,7 +1934,7 @@
               this.profile.job_title = this.form.job_title;
               this.profile.location = this.form.location;
               // Update localStorage user
-              const user = JSON.parse(localStorage.getItem("user") || "{}");
+              const user = getUser() ?? {};
               user.name = this.form.first_name + " " + this.form.last_name;
               localStorage.setItem("user", JSON.stringify(user));
               setTimeout(() => (this.success = ""), 4000);
@@ -1988,19 +1975,10 @@
 
             this.saving = true;
             try {
-              const token = localStorage.getItem("token");
-              const res = await fetch(
-                "http://localhost:3000/api/profile/security",
-                {
-                  method: "PUT",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                  },
-                  body: JSON.stringify(this.secForm),
-                },
-              );
-              const data = await res.json();
+              const data = await api("/api/profile/security", {
+                method: "PUT",
+                body: JSON.stringify(this.secForm),
+              });
               if (data.requires_otp) {
                 const enteredOtp = window.prompt(data.message + '\n\nPlease enter the 6-digit OTP:');
                 if (enteredOtp) {
@@ -2050,19 +2028,10 @@
 
             this.saving = true;
             try {
-              const token = localStorage.getItem("token");
-              const res = await fetch(
-                "http://localhost:3000/api/profile/password",
-                {
-                  method: "PUT",
-                  headers: {
-                    "Content-Type": "application/json",
-                    Authorization: `Bearer ${token}`,
-                  },
-                  body: JSON.stringify(this.pwdForm),
-                },
-              );
-              const data = await res.json();
+              const data = await api("/api/profile/password", {
+                method: "PUT",
+                body: JSON.stringify(this.pwdForm),
+              });
               if (!data.success) throw new Error(data.error);
               localStorage.setItem("token", data.data.token); // the old one has stopped working
               this.success = data.message;
@@ -2155,7 +2124,7 @@
           },
 
           goBack() {
-            const user = JSON.parse(localStorage.getItem("user") || "{}");
+            const user = getUser() ?? {};
             const role = user.role;
             if (role === "admin") location.href = "../admin/dashboard.html";
             else if (role === "manager")

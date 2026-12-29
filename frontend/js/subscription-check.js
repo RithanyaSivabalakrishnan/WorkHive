@@ -1,15 +1,12 @@
 // Shows a banner to admins when the paid plan has ended or ends within 7 days.
 // Its button opens the plan window in the dashboard (see @open-plans on <body>).
+// Needs js/api.js.
 async function showSubscriptionBanner() {
-  const user = JSON.parse(localStorage.getItem('user') || '{}');
   const banner = document.getElementById('sub-banner');
-  if (user.role !== 'admin' || !banner) return;
+  if (getUser()?.role !== 'admin' || !banner) return;
 
   try {
-    const res = await fetch('http://localhost:3000/api/subscription/status', {
-      headers: { Authorization: `Bearer ${localStorage.getItem('token')}` },
-    });
-    const { data } = await res.json();
+    const { data } = await api('/api/subscription/status');
     if (!data) return;
 
     const endsSoon = data.daysLeft !== null && data.daysLeft <= 7;
