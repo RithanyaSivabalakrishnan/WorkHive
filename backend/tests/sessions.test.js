@@ -97,3 +97,24 @@ test('a token made before this check existed still works until something changes
   await db.query('UPDATE users SET token_version = token_version + 1 WHERE user_id = ?', [user.id]);
   expect((await get(TASKS, old)).status).toBe(401);
 });
+
+describe('signing out all other devices', () => {
+  const signOutOthers = (token) =>
+    request(app).post('/api/profile/sign-out-others').set('Authorization', `Bearer ${token}`);
+
+  test('ends them, but not the one it was asked from', async () => {
+    const laptop = await newSession();
+    const phone = await newSession();
+
+    const res = await signOutOthers(laptop);
+
+    expect(res.status).toBe(200);
+    expect((await get(TASKS, phone)).status).toBe(401);
+    expect((await get(TASKS, res.body.data.token)).status).toBe(200);
+    expect((await newSession())).toBeTruthy(); // the password still works
+  });
+
+  test('needs a login', async () => {
+    expect((await request(app).post('/api/profile/sign-out-others')).status).toBe(401);
+  });
+});

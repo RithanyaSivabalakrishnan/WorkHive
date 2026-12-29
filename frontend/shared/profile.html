@@ -2112,14 +2112,18 @@
             });
           },
 
-          confirmSignOutAll() {
-            if (
-              confirm(
-                "Sign out of all other devices? Your current session will remain active.",
-              )
-            ) {
-              // TODO: call POST /api/auth/signout-all
-              alert("Signed out of all other sessions.");
+          async confirmSignOutAll() {
+            if (!confirm("Sign out of all other devices? Your current session will remain active.")) return;
+            this.error = "";
+            this.success = "";
+            try {
+              const data = await api("/api/profile/sign-out-others", { method: "POST" });
+              if (!data.success) throw new Error(data.error);
+              localStorage.setItem("token", data.data.token); // the old one has stopped working
+              this.success = data.message;
+              setTimeout(() => (this.success = ""), 4000);
+            } catch (e) {
+              this.error = e.message;
             }
           },
 

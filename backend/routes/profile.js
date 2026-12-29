@@ -166,6 +166,27 @@ router.put('/security', async (req, res) => {
   }
 });
 
+// A token with the current token_version, for the session that stays signed in
+async function newTokenFor(user) {
+  const [[{ token_version }]] = await db.query('SELECT token_version FROM users WHERE user_id=?', [user.user_id]);
+  return createLoginToken({ ...user, token_version });
+}
+
+// ── POST /api/profile/sign-out-others ─── End every session except this one ──
+router.post('/sign-out-others', async (req, res) => {
+  try {
+    await db.query('UPDATE users SET token_version=token_version+1 WHERE user_id=?', [req.user.user_id]);
+    res.json({
+      success: true,
+      message: 'All other devices have been signed out.',
+      data: { token: await newTokenFor(req.user) }
+    });
+  } catch (err) {
+    console.error(err);
+    res.status(500).json({ success: false, error: 'Failed to sign out other devices.' });
+  }
+});
+
 // ── PUT /api/profile/password ─── Change password ────────────
 router.put('/password', passwordChangeLimit, async (req, res) => {
   const { current_password, new_password, confirm_password } = req.body;
@@ -194,11 +215,10 @@ router.put('/password', passwordChangeLimit, async (req, res) => {
       'UPDATE users SET password_hash=?, token_version=token_version+1 WHERE user_id=?',
       [hash, req.user.user_id]
     );
-    const [[{ token_version }]] = await db.query('SELECT token_version FROM users WHERE user_id=?', [req.user.user_id]);
     res.json({
       success: true,
       message: 'Password changed. Other devices have been signed out.',
-      data: { token: createLoginToken({ ...req.user, token_version }) }
+      data: { token: await newTokenFor(req.user) }
     });
   } catch (err) {
     console.error(err);
