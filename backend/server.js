@@ -11,6 +11,7 @@ const { createRenewalBills } = require('./services/billing');
 const { checkOutEveryone } = require('./services/attendance');
 
 const PORT = process.env.PORT || 3000;
+const INDIAN_TIME = { timezone: 'Asia/Kolkata' }; // for the daily jobs: servers often run on UTC
 
 app.listen(PORT, () => {
   console.log('');
@@ -37,7 +38,7 @@ cron.schedule('5 0 * * *', async () => {
   } catch (err) {
     console.error('❌ Renewal bill error:', err);
   }
-});
+}, INDIAN_TIME);
 
 // Auto Check-Out Cron (runs every day at 23:59)
 cron.schedule('59 23 * * *', async () => {
@@ -47,4 +48,4 @@ cron.schedule('59 23 * * *', async () => {
   } catch (err) {
     console.error('❌ Auto check-out cron error:', err);
   }
-});
+}, INDIAN_TIME);

@@ -6,6 +6,9 @@
 const mysql  = require('mysql2');
 require('dotenv').config();
 
+// The companies are in India, so "now" and "today" mean Indian time on every server.
+const TIME_ZONE = '+05:30';
+
 // Create a pool (reuses up to 10 connections simultaneously)
 const pool = mysql.createPool({
   host:              process.env.DB_HOST     || 'localhost',
@@ -16,7 +19,7 @@ const pool = mysql.createPool({
   waitForConnections: true,   // Queue requests when pool is full
   connectionLimit:   10,      // Max simultaneous connections
   queueLimit:        0,       // Unlimited queue (0 = no limit)
-  timezone:          '+05:30', // IST — matches your system timezone
+  timezone:          TIME_ZONE, // How Node reads and writes dates. MySQL is told below
   dateStrings:       ['DATE'], // Return DATE as '2026-06-30'; a JS Date would shift it to the day before in JSON
   charset:           'utf8mb4',
   // MySQL 8 sends a public key to protect the password at login. Accept it without
@@ -24,6 +27,9 @@ const pool = mysql.createPool({
   allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost'),
   multipleStatements: false,  // Security: prevent SQL injection via multiple statements
 });
+
+// Makes NOW() and CURDATE() use the same zone. Runs once for each new connection.
+pool.on('connection', (connection) => connection.query(`SET time_zone = '${TIME_ZONE}'`));
 
 // Convert pool to use Promises (enables async/await)
 const promisePool = pool.promise();
