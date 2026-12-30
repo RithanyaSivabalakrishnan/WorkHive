@@ -1,7 +1,6 @@
 // Limits how often someone can guess a password or ask for a code.
 // The counts are kept in this process's memory. Running several servers would need a
-// shared store such as Redis, and behind a proxy (Nginx, Render, ...) Express must be
-// told to trust it, or every visitor would appear to share the proxy's address.
+// shared store such as Redis.
 const { rateLimit, ipKeyGenerator } = require('express-rate-limit');
 
 const limit = (options) => rateLimit({
@@ -12,7 +11,13 @@ const limit = (options) => rateLimit({
   ...options,
 });
 
-const address = (req) => ipKeyGenerator(req.ip); // groups the many addresses of one IPv6 network
+// The visitor's address. A hosting site puts a proxy in front of the server, so req.ip would be
+// the proxy's address for everyone. The proxy writes the real one in a header, whose name is in
+// CLIENT_IP_HEADER. Leave that empty without such a proxy: visitors could then fake the header.
+function address(req) {
+  const header = process.env.CLIENT_IP_HEADER;
+  return ipKeyGenerator((header && req.get(header)) || req.ip); // groups one IPv6 network's addresses
+}
 const normalEmail = (value) => (typeof value === 'string' ? value.trim().toLowerCase() : '');
 
 // 10 failures for one email from one address. Not for the email alone: that would let

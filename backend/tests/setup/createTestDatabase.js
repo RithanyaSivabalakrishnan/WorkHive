@@ -6,6 +6,8 @@ const bcrypt = require('bcryptjs');
 const mysql = require('mysql2/promise');
 require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true });
 
+const { databaseOptions } = require('../../settings');
+
 const TEST_DB = 'saas_pm_test';
 
 function readSql(file) {
@@ -27,12 +29,7 @@ function splitTriggers(sql) {
 
 module.exports = async () => {
   const conn = await mysql.createConnection({
-    host: process.env.DB_HOST || 'localhost',
-    port: Number(process.env.DB_PORT) || 3306,
-    user: process.env.DB_USER || 'root',
-    password: process.env.DB_PASSWORD || '',
-    charset: 'utf8mb4',
-    allowPublicKeyRetrieval: ['localhost', '127.0.0.1'].includes(process.env.DB_HOST || 'localhost'), // same rule as db.js
+    ...databaseOptions(process.env),
     multipleStatements: true,
   });
   try {

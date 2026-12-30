@@ -11,9 +11,9 @@
 const express = require('express');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
-const nodemailer = require('nodemailer');
 const db = require('../db');
 const { createCode, useCode } = require('../services/codes');
+const { canSendEmail, sendEmail, NOT_AVAILABLE } = require('../services/email');
 const { createLoginToken } = require('../services/tokens');
 const { loginLimits, codeLimit, sendCodeLimit } = require('../middleware/rateLimit');
 const router = express.Router();
@@ -35,26 +35,6 @@ async function findByContact(workEmail, contact) {
   );
   return user;
 }
-
-// ─── Email Transporter (for failed login security alerts) ─────────────────────
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,          // false for port 587 (STARTTLS), true for port 465
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS   // Gmail App Password
-  }
-});
-
-// ── Verify on startup ──────────────────────────────────────────
-transporter.verify((error) => {
-  if (error) {
-    console.error('❌ Mailer config error:', error.message);
-  } else {
-    console.log('✅ Mailer ready to send');
-  }
-});
 
 // ─── Sign-up checks ───────────────────────────────────────────────────────────
 // The browser checks these too, but anyone can call the API directly.
@@ -183,6 +163,10 @@ router.post('/forgot-password', sendCodeLimit, async (req, res) => {
     });
   }
 
+  if (identifier.includes('@') && !canSendEmail()) {
+    return res.status(503).json({ success: false, error: NOT_AVAILABLE });
+  }
+
   try {
     const user = await findByContact(work_email, identifier);
     if (!user) {
@@ -208,10 +192,9 @@ router.post('/forgot-password', sendCodeLimit, async (req, res) => {
     // Send to secondary email
     if (byEmail) {
       try {
-        await transporter.sendMail({
-          from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
+        await sendEmail({
           to: user.secondary_email,
-          subject: '🔐 Password Reset OTP — ProjexPM',
+          subject: '🔐 Password Reset OTP — WorkHive',
           html: `
             <div style="font-family:sans-serif;max-width:480px;margin:auto">
               <h2 style="color:#01696f">Password Reset OTP</h2>
@@ -325,10 +308,9 @@ router.post('/verify-2fa', codeLimit, async (req, res) => {
 
     // Optional: send login alert email — wrapped in try/catch so it never crashes the route
     try {
-      await transporter.sendMail({
-        from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
+      await sendEmail({
         to: user.email,
-        subject: `New login detected — ProjexPM`,
+        subject: `New login detected — WorkHive`,
         html: `<p>Hi ${user.name}, a new login to your account was verified successfully.</p>`
       });
     } catch (emailErr) {
@@ -396,21 +378,21 @@ router.post('/login', loginLimits, async (req, res) => {
 
     // ── 2FA CHECK ──────────────────────────────────────────────
     if (user.two_factor_enabled) {
+      if (!canSendEmail()) return res.status(503).json({ success: false, error: NOT_AVAILABLE });
       const otp = await createCode(user.user_id, 'login', 10);
       if (!otp) return res.status(429).json({ success: false, error: TOO_MANY_CODES });
 
       // Send OTP to secondary email
       if (user.secondary_email) {
         try {
-          await transporter.sendMail({
-            from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
+          await sendEmail({
             to: user.secondary_email,
-            subject: '🔐 Your Login Verification Code — ProjexPM',
+            subject: '🔐 Your Login Verification Code — WorkHive',
             html: `
               <div style="font-family:sans-serif;max-width:480px;margin:auto">
                 <h2 style="color:#01696f">Two-Step Verification</h2>
                 <p>Hi ${user.name},</p>
-                <p>Someone is trying to log in to your ProjexPM account. Enter this code to continue:</p>
+                <p>Someone is trying to log in to your WorkHive account. Enter this code to continue:</p>
                 <div style="font-size:48px;font-weight:800;letter-spacing:12px;color:#01696f;
                             padding:24px;background:#f3f0ec;border-radius:12px;text-align:center;margin:24px 0">
                   ${otp}
@@ -418,7 +400,7 @@ router.post('/login', loginLimits, async (req, res) => {
                 <p>This code expires in <strong>10 minutes</strong>.</p>
                 <p style="color:#7a7974;font-size:13px">
                   If you didn't try to log in, your password may be compromised. 
-                  Change it immediately at <a href="#">projexpm.com</a>.
+                  Change it immediately in your WorkHive profile.
                 </p>
               </div>
             `

@@ -6,7 +6,18 @@
 // ─────────────────────────────────────────────────
 
 const cron = require('node-cron');
-const app = require('./app'); // Also loads .env
+require('dotenv').config();
+
+const { findProblems } = require('./settings');
+const problems = findProblems(process.env);
+if (problems.length > 0) {
+  console.error(`❌ The server cannot start:\n   ${problems.join('\n   ')}`);
+  console.error('   Set these in backend/.env, or on your hosting site.');
+  process.exit(1);
+}
+
+const app = require('./app');
+const { checkEmail } = require('./services/email');
 const { createRenewalBills } = require('./services/billing');
 const { closePastDays } = require('./services/attendance');
 
@@ -41,5 +52,6 @@ async function runDailyJobs() {
   }
 }
 runDailyJobs();
+checkEmail();
 // Indian time is stated because servers often run on UTC
 cron.schedule('5 0 * * *', runDailyJobs, { timezone: 'Asia/Kolkata' });

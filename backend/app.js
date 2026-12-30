@@ -10,6 +10,7 @@ require('dotenv').config(); // Load .env variables FIRST before anything else
 const express = require('express');
 const cors = require('cors');
 const path = require('path');
+const { allowedOrigins } = require('./settings');
 
 // ── Import Middleware ─────────────────────────────
 const auth = require('./middleware/auth');
@@ -28,20 +29,15 @@ const ownerRoutes = require('./routes/owner');
 
 // ── Create Express App ────────────────────────────
 const app = express();
+app.disable('x-powered-by'); // no need to tell visitors what the server runs on
 
 // ════════════════════════════════════════════════
 //  GLOBAL MIDDLEWARE
 // ════════════════════════════════════════════════
 
-// CORS — Allow requests from your frontend (adjust origin in production)
+// Lets the pages in a browser call the API from another address (see settings.js)
 app.use(cors({
-  origin: [
-    'http://localhost:5500',   // VS Code Live Server default
-    'http://127.0.0.1:5500',
-    'http://localhost:5501',
-    'http://127.0.0.1:5501',
-    'http://localhost:3001',   // Alternative frontend port
-  ],
+  origin: allowedOrigins(process.env),
   methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Content-Type', 'Authorization'],
   credentials: true,

@@ -2,20 +2,10 @@ const express  = require('express');
 const router   = express.Router();
 const db       = require('../db');
 const bcrypt   = require('bcryptjs');
-const nodemailer = require('nodemailer');
 const { createCode, useCode } = require('../services/codes');
+const { canSendEmail, sendEmail, NOT_AVAILABLE } = require('../services/email');
 const { createLoginToken } = require('../services/tokens');
 const { passwordChangeLimit } = require('../middleware/rateLimit');
-
-const transporter = nodemailer.createTransport({
-  host: 'smtp.gmail.com',
-  port: 587,
-  secure: false,
-  auth: {
-    user: process.env.EMAIL_USER,
-    pass: process.env.EMAIL_PASS
-  }
-});
 
 // The login check is in app.js, where this router is attached
 
@@ -93,6 +83,10 @@ router.put('/security', async (req, res) => {
     return res.status(400).json({ success: false, error: 'Add a secondary email before switching on two-step verification.' });
   }
 
+  if (two_factor_enabled && !canSendEmail()) {
+    return res.status(503).json({ success: false, error: NOT_AVAILABLE });
+  }
+
   if (secondary_email && secondary_email.toLowerCase() === work_email.toLowerCase()) {
     return res.status(400).json({ success: false, error: 'Secondary email must be different from your work email.' });
   }
@@ -122,6 +116,7 @@ router.put('/security', async (req, res) => {
     
     if (changingSecondary) {
       if (!otp) {
+        if (!canSendEmail()) return res.status(503).json({ success: false, error: NOT_AVAILABLE });
         // Generate and send OTP
         const newOtp = await createCode(req.user.user_id, 'change_email', 10);
         if (!newOtp) {
@@ -129,8 +124,7 @@ router.put('/security', async (req, res) => {
         }
 
         try {
-          await transporter.sendMail({
-            from: `"ProjexPM Security" <${process.env.EMAIL_USER}>`,
+          await sendEmail({
             to: user.secondary_email,
             subject: 'Security Update — Verify it\'s you',
             html: `
