@@ -100,16 +100,17 @@ async function getTeamAttendance(manager, period) {
   return rows;
 }
 
-// For the nightly job in server.js: closes the day for anyone who forgot to check out.
-async function checkOutEveryone() {
+// For anyone who forgot to check out: ends the day at its last second. Run daily by server.js.
+// Takes every past day, not only yesterday, because the server may have been off for a while.
+async function closePastDays() {
   const [result] = await db.query(
-    `UPDATE attendance SET clock_out = CONCAT(CURDATE(), ' 23:59:59')
-     WHERE clock_out IS NULL AND date = CURDATE()`
+    `UPDATE attendance SET clock_out = CONCAT(date, ' 23:59:59')
+     WHERE clock_out IS NULL AND clock_in IS NOT NULL AND date < CURDATE()`
   );
   return result.affectedRows;
 }
 
 module.exports = {
   getToday, getHistory, checkIn, checkOut, undoCheckIn, undoCheckOut,
-  getCompanyAttendance, getTeamAttendance, checkOutEveryone,
+  getCompanyAttendance, getTeamAttendance, closePastDays,
 };

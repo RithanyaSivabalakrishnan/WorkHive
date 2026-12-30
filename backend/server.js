@@ -8,10 +8,9 @@
 const cron = require('node-cron');
 const app = require('./app'); // Also loads .env
 const { createRenewalBills } = require('./services/billing');
-const { checkOutEveryone } = require('./services/attendance');
+const { closePastDays } = require('./services/attendance');
 
 const PORT = process.env.PORT || 3000;
-const INDIAN_TIME = { timezone: 'Asia/Kolkata' }; // for the daily jobs: servers often run on UTC
 
 app.listen(PORT, () => {
   console.log('');
@@ -31,21 +30,16 @@ app.listen(PORT, () => {
   console.log('');
 });
 
-// Renewal bills (runs every day at 00:05, because plans can end on any day of the month)
-cron.schedule('5 0 * * *', async () => {
+// Daily jobs, just after midnight. Both are safe to run twice, so they also run at startup:
+// that catches up on nights when the server was off or asleep.
+async function runDailyJobs() {
   try {
+    console.log(`✅ Forgotten check-outs closed: ${await closePastDays()}`);
     console.log(`✅ Renewal bills created: ${await createRenewalBills()}`);
   } catch (err) {
-    console.error('❌ Renewal bill error:', err);
+    console.error('❌ Daily job error:', err);
   }
-}, INDIAN_TIME);
-
-// Auto Check-Out Cron (runs every day at 23:59)
-cron.schedule('59 23 * * *', async () => {
-  console.log('⏰ Running daily auto check-out job...');
-  try {
-    console.log(`✅ Auto check-out complete. Updated ${await checkOutEveryone()} users.`);
-  } catch (err) {
-    console.error('❌ Auto check-out cron error:', err);
-  }
-}, INDIAN_TIME);
+}
+runDailyJobs();
+// Indian time is stated because servers often run on UTC
+cron.schedule('5 0 * * *', runDailyJobs, { timezone: 'Asia/Kolkata' });

@@ -1,5 +1,5 @@
 const db = require('../db');
-const { checkOutEveryone } = require('../services/attendance');
+const { closePastDays } = require('../services/attendance');
 const { app, request, tokenFor } = require('./helpers');
 
 const IDS = { admin: 1, manager: 2, employee: 4 };
@@ -142,18 +142,29 @@ describe('looking at other people', () => {
   });
 });
 
-test('the nightly job closes only days that are still open', async () => {
-  await call('employee', 'post', '/attendance/check-in');
-  await call('manager', 'post', '/attendance/check-in');
-  await call('manager', 'put', '/attendance/check-out');
-  const managerRecord = (await call('manager', 'get', '/attendance/today')).body.data;
-
-  expect(await checkOutEveryone()).toBe(1);
-
-  const [[{ time }]] = await db.query(
-    "SELECT DATE_FORMAT(clock_out, '%H:%i:%s') AS time FROM attendance WHERE user_id = ? AND date = CURDATE()",
-    [IDS.employee]
+test('the nightly job closes past days that are still open, and leaves today alone', async () => {
+  const open = (userId, daysAgo) => db.query(
+    'INSERT INTO attendance (user_id, tenant_id, date, clock_in) VALUES (?, 1, CURDATE() - INTERVAL ? DAY, NOW() - INTERVAL ? DAY)',
+    [userId, daysAgo, daysAgo]
   );
-  expect(time).toBe('23:59:59');
-  expect((await call('manager', 'get', '/attendance/today')).body.data).toEqual(managerRecord);
+  await open(IDS.employee, 0);
+  await open(IDS.employee, 1);
+  await open(IDS.employee, 3); // the server was off that night
+  await addDay(IDS.manager, 1); // already checked out
+  const days = async () => (await db.query(
+    `SELECT user_id, DATEDIFF(CURDATE(), date) AS days_ago, DATEDIFF(clock_out, date) AS days_open,
+            DATE_FORMAT(clock_out, '%H:%i:%s') AS time
+     FROM attendance WHERE date >= CURDATE() - INTERVAL 5 DAY ORDER BY user_id, date`
+  ))[0];
+  const [managerDay] = await days();
+
+  expect(await closePastDays()).toBe(2);
+
+  expect(await days()).toEqual([
+    managerDay,
+    { user_id: IDS.employee, days_ago: 3, days_open: 0, time: '23:59:59' },
+    { user_id: IDS.employee, days_ago: 1, days_open: 0, time: '23:59:59' },
+    { user_id: IDS.employee, days_ago: 0, days_open: null, time: null },
+  ]);
+  expect(await closePastDays()).toBe(0); // safe to run again
 });
