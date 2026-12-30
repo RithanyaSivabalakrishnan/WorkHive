@@ -1,203 +1,70 @@
-# SaaS Project Management System
-
-> Multi-tenant SaaS platform with role-based access control, attendance tracking, project/task management, leave approvals, and subscription billing.
+# WorkHive
 
 [![CI](https://github.com/RithanyaSivabalakrishnan/WorkHive/actions/workflows/ci.yml/badge.svg)](https://github.com/RithanyaSivabalakrishnan/WorkHive/actions/workflows/ci.yml)
-![Version](https://img.shields.io/badge/version-1.0.0-blue)
-![License](https://img.shields.io/badge/license-MIT-green)
-![Node](https://img.shields.io/badge/node-v14+-brightgreen)
-![MySQL](https://img.shields.io/badge/mysql-v5.7+-blue)
 
----
+A project management app that many companies share. Each company sees only its own people, projects and tasks, and each role (admin, manager, employee) has its own dashboard.
+
+Built with Node.js, Express 5, MySQL 8 and Alpine.js.
+
+<p>
+  <img src="docs/admin-dashboard.png" alt="Admin dashboard with project and task totals and charts" width="72%">
+  <img src="docs/employee-phone.png" alt="Employee dashboard on a phone" width="22%">
+</p>
 
 ## Features
 
-- **Multi-Tenant Architecture** — Isolated workspaces per organization
-- **Role-Based Access Control** — Admin, Manager, Employee, Owner
-- **Attendance Tracking** — Clock in/out with daily records
-- **Leave Management** — Request, approve, and reject leaves
-- **Project & Task Management** — Assign and track work
-- **Notifications** — Real-time alerts
-- **Subscription Billing** — Plans start when their bill is paid. The platform owner confirms payments; no payment provider is connected yet
-- **Analytics** — Activity logs, metrics, monthly reports
+| Area | What you can do |
+|------|-----------------|
+| Projects and tasks | Admins create projects and give them to teams. Managers create and assign tasks. Employees update their status |
+| Attendance | Check in and out. Managers see their team, admins see the company. Forgotten check-outs are closed each night |
+| Communication | Team chat with replies and mentions, questions from employees to their manager, and notifications |
+| Insights | Charts of task status, project progress and team workload |
+| Plans | Free, Pro, Ultra and Enterprise, each with limits on users and projects. Plans expire and renewal bills are created automatically |
+| Security | Two-step login, password reset by email, limits on wrong passwords, and sign-out of all other devices |
 
----
+**Not built yet:** online payment (the platform owner confirms payments by hand), codes by text message, leave requests, and live updates (pages load new data when opened or refreshed).
 
-## Tech Stack
+## How it works
 
-| Layer | Technology |
-|-------|-----------|
-| Runtime | Node.js v14+ |
-| Framework | Express |
-| Database | MySQL v5.7+ |
-| Frontend | HTML5 + CSS3 + Alpine.js |
-| Auth | JWT (jsonwebtoken) |
-| Passwords | bcryptjs |
-| Config | dotenv |
-| Cross-Origin | CORS |
-
----
-
-## Project Structure
-
-```
-saas-project/
-├── Dockerfile                   # Builds the app image: API and web pages
-├── docker-compose.yml           # Runs the app and MySQL together
-├── backend/
-│   ├── middleware/
-│   │   ├── auth.js              # JWT verification
-│   │   └── rbac.js              # Role-based access control
-│   ├── routes/
-│   │   ├── auth.js              # Login & Register
-│   │   ├── admin.js             # Admin endpoints
-│   │   ├── manager.js           # Manager endpoints
-│   │   ├── employee.js          # Employee endpoints
-│   │   ├── attendance.js        # Clock in/out, leave requests
-│   │   ├── profile.js           # User profile
-│   │   ├── owner.js             # SaaS owner routes
-│   │   └── subscription.js      # Plan management
-│   ├── tests/                   # API tests (npm test)
-│   ├── app.js                   # Express app: middleware and routes
-│   ├── server.js                # Entry point: starts server and scheduled jobs
-│   ├── package.json             # Node dependencies
-│   └── .env                     # ⚠️ YOU MUST CREATE THIS FILE (see below)
-│
-├── frontend/
-│   ├── landing.html             # Home / marketing page
-│   ├── login.html               # Login page
-│   ├── register.html            # Sign up page
-│   ├── dashboard.html           # Main app (all roles)
-│   ├── profile.html             # Profile management
-│   └── attendance.html          # Attendance page
-│
-└── database/
-    ├── schema.sql               # All tables (the single source of truth)
-    ├── seed.sql                 # Sample data for development
-    ├── saas_pm_triggers.sql     # Triggers and stored procedures
-    └── migrations/              # Changes for databases that already hold data
+```mermaid
+flowchart LR
+  B[Browser<br>Alpine.js pages] -->|"HTTP + JWT"| E[Express]
+  E --> A[Login check<br>token and role] --> R[Routes] --> S[Services<br>shared rules] --> D[(MySQL<br>triggers and procedures)]
+  J[Daily jobs] --> S
 ```
 
----
+Some decisions worth knowing:
 
-## Quick Start with Docker
+- **Company separation:** every query is limited to the company in the user's token. Tests try to read and change another company's data and must fail.
+- **Ending sessions:** each token carries the user's `token_version`. Raising the number in the database ends all older sessions at once.
+- **Requests at the same moment:** plan limits and one-project-per-team are checked inside a transaction that locks the company's row, so two requests cannot both take the last place.
+- **Time:** every connection uses Indian time, so "today" is right even on a server that runs on UTC.
 
-With [Docker Desktop](https://www.docker.com/products/docker-desktop/) running, start the app and MySQL together from the main folder:
+## Run it with Docker
+
+With [Docker Desktop](https://www.docker.com/products/docker-desktop/) running:
 
 ```bash
+git clone https://github.com/RithanyaSivabalakrishnan/WorkHive.git
+cd WorkHive
 docker compose up --build
 ```
 
-Open http://localhost:3000 and log in as `arun@techcorp.com` with the password `password123` (sample data).
+Open http://localhost:3000 and log in with the password `password123`:
 
-- Stop with `Ctrl+C`. Your data is kept for next time.
-- `docker compose down -v` deletes the data. Use it after changing `schema.sql` or `seed.sql`.
-- Emails and the owner page are not set up here. For those, follow the steps below.
-- For local use only: the passwords in `docker-compose.yml` are public.
+| Role | Email |
+|------|-------|
+| Admin | `arun@techcorp.com` |
+| Manager | `meena@techcorp.com` |
+| Employee | `raj@techcorp.com` |
 
----
+`Ctrl+C` stops it and keeps your data. `docker compose down -v` deletes the data, which you need after changing `schema.sql` or `seed.sql`. Email and the owner page are not set up in Docker.
 
-## Setting Up on a New PC
+## Run it without Docker
 
-Follow these steps **in order**.
+You need Node.js 24 or newer and MySQL 8.
 
----
-
-### Step 1 — Install Prerequisites
-
-Download and install:
-
-- **Node.js** (v14+) → https://nodejs.org
-- **MySQL** (v5.7+) → https://dev.mysql.com/downloads/mysql/
-- **Git** (optional) → https://git-scm.com
-
-Verify installations:
-
-```bash
-node --version    # Must show v14.x.x or higher
-npm --version     # Must show 6.x.x or higher
-mysql --version   # Must show 5.7+ or 8.x
-```
-
----
-
-### Step 2 — Get the Project Files
-
-```bash
-git clone <your-repo-url> saas-project
-cd saas-project
-```
-
-Or manually download and place all files in the folder structure shown above.
-
----
-
-### Step 3 — Install Node Dependencies
-
-```bash
-cd backend
-npm install
-```
-
-This installs Express, MySQL2, JWT, bcryptjs, dotenv, CORS, and all other packages listed in `package.json`.
-
----
-
-### Step 4 — Create the `.env` File ⚠️
-
-> **This step is required. The server will not start without it.**
-> This file is never committed to Git — you must create it manually.
-
-Create a file named `.env` inside the `backend/` folder:
-
-```bash
-# Windows
-type nul > .env
-
-# macOS / Linux
-touch .env
-```
-
-Open `.env` in your editor and paste the following, replacing values where marked:
-
-```env
-# Server
-PORT=3000
-NODE_ENV=development
-
-# Database (MySQL)
-DB_HOST=localhost
-DB_PORT=3306
-DB_USER=root
-DB_PASSWORD=your_mysql_password_here       # ← CHANGE THIS
-DB_NAME=saas_pm
-
-# JWT Secret Key
-# Generate one: node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
-JWT_SECRET=replace_with_a_long_random_string   # ← CHANGE THIS
-
-# CORS (must match your frontend URL exactly)
-CORS_ORIGIN=http://localhost:5500
-```
-
-**What to update:**
-
-| Variable | What to set |
-|----------|------------|
-| `DB_PASSWORD` | Your MySQL root password |
-| `JWT_SECRET` | A random 32+ character string |
-| `DB_NAME` | Must be `saas_pm` (matches Step 5) |
-| `CORS_ORIGIN` | `http://localhost:5500` or `http://127.0.0.1:5500` |
-
-> ⚠️ Add `backend/.env` to your `.gitignore` so it is never committed.
-
----
-
-### Step 5 — Create the Database
-
-> ⚠️ `schema.sql` starts by **deleting** any existing `saas_pm` database. Back it up first if you need its data.
-
-Run these commands from the project's main folder, **in this order**:
+**1. Create the database** from the main folder, in this order. `schema.sql` first **deletes** any existing `saas_pm` database.
 
 ```bash
 mysql -u root -p --default-character-set=utf8mb4 -e "source database/schema.sql"
@@ -205,237 +72,170 @@ mysql -u root -p --default-character-set=utf8mb4 saas_pm -e "source database/see
 mysql -u root -p --default-character-set=utf8mb4 saas_pm -e "source database/saas_pm_triggers.sql"
 ```
 
-| File | What it does |
-|------|--------------|
-| `schema.sql` | Creates the database and all tables |
-| `seed.sql` | Adds sample companies, users, projects and tasks |
-| `saas_pm_triggers.sql` | Adds triggers and stored procedures |
+To keep the data of an older version, run the newer files in `database/migrations/` in number order instead.
 
-Triggers go last because they would otherwise run for every sample row. To reset your data, run all three again.
+**2. Create `backend/.env`** by copying `backend/.env.example`, then fill in your MySQL password and a `JWT_SECRET`.
 
-Sample login: `arun@techcorp.com` with password `password123` (development only).
-
-Verify tables exist:
-
-```bash
-mysql -u root -p saas_pm -e "SHOW TABLES;"
-```
-
----
-
-### Step 6 — Start the Backend
-
-Open **Terminal 1**:
+**3. Start the server**
 
 ```bash
 cd backend
-node server.js
+npm install
+npm start
 ```
 
-Expected output:
+Open http://localhost:3000.
 
-```
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-🚀 SaaS PM Server running
-📡 http://localhost:3000
-🌍 Environment: development
-━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
-```
+## Settings
 
-Verify it is alive:
+These go in `backend/.env`, or on your hosting site's settings page.
 
-```bash
-curl http://localhost:3000/api/health
-# → {"success":true,"message":"SaaS PM API is running"}
-```
+| Name | Meaning | If left out |
+|------|---------|-------------|
+| `JWT_SECRET` | Signs login tokens. A live server needs at least 32 random characters | The server does not start |
+| `JWT_EXPIRES_IN` | How long a login lasts | `7d` |
+| `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_NAME` | Where the database is | `localhost`, `3306`, `root`, `saas_pm` |
+| `DB_PASSWORD` | Database password | A live server does not start |
+| `DB_SSL` | `true` encrypts the database connection and checks the server's certificate | Not encrypted |
+| `DB_PRIVATE_NETWORK` | `true` when the database is on the hosting site's private network | `false` |
+| `EMAIL_USER`, `EMAIL_PASS` | Gmail address and app password for sending codes | Two-step login and password reset are off |
+| `OWNER_EMAIL`, `OWNER_PASSWORD_HASH` | Login for `owner.html`. Make the hash with `npm run owner:hash` | The owner page is off |
+| `CORS_ORIGIN` | Other websites that may call the API, separated by commas | Live Server while developing, none when live |
+| `CLIENT_IP_HEADER` | Header in which the hosting site's proxy puts the visitor's address | The connection's own address |
+| `NODE_ENV` | `production` on a live server | `development` |
+| `PORT` | Port of the server | `3000` |
 
----
-
-### Step 7 — Start the Frontend
-
-Open **Terminal 2**:
-
-```bash
-cd frontend
-
-# Option A — Python (easiest, no install needed)
-python -m http.server 5500
-
-# Option B — Node
-npx http-server -p 5500
-
-# Option C — VS Code
-# Install "Live Server" extension → right-click landing.html → Open with Live Server
-```
-
----
-
-### Step 8 — Open the App
-
-With both servers running, open your browser:
-
-| Page | URL |
-|------|-----|
-| Landing | `http://localhost:5500/landing.html` |
-| Register | `http://localhost:5500/register.html` |
-| Login | `http://localhost:5500/login.html` |
-| Dashboard | `http://localhost:5500/dashboard.html` |
-| API Base | `http://localhost:3000/api` |
-
-The first registered account automatically becomes **Admin**.
-
----
-
-## API Endpoints
-
-### Authentication (Public)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `POST` | `/api/auth/register` | Create tenant + admin account |
-| `POST` | `/api/auth/login` | Login, returns JWT token |
-| `GET` | `/api/health` | Server health check |
-
-### Attendance (JWT required)
-
-| Method | Endpoint | Role |
-|--------|----------|------|
-| `GET` | `/api/{role}/attendance/today` | All roles |
-| `GET` | `/api/{role}/attendance/history` | All roles (last 7 records) |
-| `POST` | `/api/{role}/attendance/check-in` | All roles |
-| `PUT` | `/api/{role}/attendance/check-out` | All roles |
-| `DELETE` | `/api/{role}/attendance/today` | All roles (undo check-in) |
-| `PUT` | `/api/{role}/attendance/undo-check-out` | All roles |
-| `GET` | `/api/manager/team/attendance?period=` | Manager |
-| `GET` | `/api/admin/employees/attendance?period=` | Admin |
-
-`{role}` is `admin`, `manager` or `employee`. `period` is `today`, `7days` or `30days`.
-
-### Admin (Admin JWT required)
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/admin/users` | List all users |
-| `GET` | `/api/admin/teams` | List all teams |
-| `GET` | `/api/admin/projects` | List all projects |
-| `GET` | `/api/admin/tasks` | List all tasks |
-| `PATCH` | `/api/admin/user/:id/role` | Change user role |
-
-### Profile & Subscriptions
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| `GET` | `/api/profile` | Get own profile |
-| `PATCH` | `/api/profile` | Update own profile |
-| `GET` | `/api/subscription/status` | Plan, end date and whether it has expired |
-| `GET` | `/api/admin/subscription` | Plan, limits, bills and prices (admin) |
-| `PUT` | `/api/admin/subscription` | Choose a plan: Free starts at once, a paid plan creates a bill (admin) |
-| `GET` | `/api/owner/bills` | Bills waiting for payment (owner) |
-| `POST` | `/api/owner/bills/:id/paid` | Confirm a payment, which starts the plan (owner) |
-
----
-
-## Environment Variables Reference
-
-| Variable | Description | Default | Required |
-|----------|-------------|---------|----------|
-| `PORT` | Backend port | `3000` | |
-| `NODE_ENV` | Runtime mode | `development` | |
-| `DB_HOST` | MySQL host | `localhost` | |
-| `DB_PORT` | MySQL port | `3306` | |
-| `DB_USER` | MySQL username | `root` | |
-| `DB_PASSWORD` | MySQL password | — | ✅ |
-| `DB_NAME` | Database name | `saas_pm` | ✅ |
-| `JWT_SECRET` | JWT signing key (32+ chars) | — | ✅ |
-| `OWNER_EMAIL` | Platform owner's login email for `owner.html` | — | Only for the owner page |
-| `OWNER_PASSWORD_HASH` | Owner's hashed password, from `npm run owner:hash` | — | Only for the owner page |
-| `CORS_ORIGIN` | Allowed frontend URL | `http://localhost:5500` | |
-
----
-
-## Troubleshooting
-
-### `Cannot find module 'express'`
-You skipped `npm install`. Run:
-```bash
-cd backend && npm install
-```
-
-### `Error: connect ECONNREFUSED`
-MySQL is not running or `.env` credentials are wrong. Test with:
-```bash
-mysql -u root -p -e "SELECT 1;"
-```
-
-### `405 Method Not Allowed` on API calls
-Your frontend is calling the wrong port. All `fetch()` calls must point to `http://localhost:3000/api/...`, not port 5500. Set `API_BASE = "http://localhost:3000"` in your Alpine component.
-
-### `Unexpected end of JSON input`
-The server returned an error page (HTML) and the frontend tried to parse it as JSON. Add an `if (!r.ok)` check before calling `r.json()`.
-
-### CORS error in browser
-`CORS_ORIGIN` in `.env` must exactly match your frontend URL. VS Code Live Server uses `http://127.0.0.1:5500` — add both `localhost` and `127.0.0.1` to the origin array in `server.js`.
-
-### `Invalid token` / Unauthorized
-Make sure `JWT_SECRET` is set in `.env`. Clear `localStorage` in browser DevTools → Application tab, then log in again.
-
-### Alpine: `x-if` can only be used on `<template>`
-Use `x-show` on a regular element, or wrap the section in `<template x-if="...">`.
-
----
-
-## Development Tips
-
-Install `nodemon` for automatic server restart on file changes:
+## Tests
 
 ```bash
 cd backend
-npm install --save-dev nodemon
-```
-
-Update `package.json`:
-
-```json
-"scripts": {
-  "start": "node server.js",
-  "dev": "nodemon server.js"
-}
-```
-
-Run with:
-
-```bash
-npm run dev
-```
-
----
-
-## Running the Tests
-
-```bash
-cd backend
-npm run lint   # finds likely mistakes without running the code
+npm run lint
 npm test
 ```
 
-GitHub runs both on every push to `main` and on every pull request, and also starts the Docker setup and logs in (`.github/workflows/ci.yml`).
+The tests call the real API against a real MySQL. They build their own `saas_pm_test` database and never touch `saas_pm`. No email is sent.
 
-MySQL must be running and `backend/.env` must exist. The tests build their own `saas_pm_test` database and never use `saas_pm`, so your MySQL user needs permission to create databases. No emails are sent.
+GitHub runs both on Node 24 and 26 for every push to `main` and every pull request. It also starts the Docker setup and logs in.
 
----
+## API
 
-## Security Checklist
+Every answer is JSON: `{ "success": true, "data": ... }` or `{ "success": false, "error": "..." }`. Except for the login routes and the health check, send the token as `Authorization: Bearer <token>`.
 
-Before going to production:
+### Everyone
 
-- [ ] `backend/.env` is in `.gitignore` and never committed
-- [ ] `JWT_SECRET` is a random 32+ character string
-- [ ] `NODE_ENV` is set to `production`
-- [ ] HTTPS is enabled (use Nginx + Certbot)
-- [ ] `CORS_ORIGIN` is restricted to your real domain only
-- [ ] Run `npm audit fix` to patch known vulnerabilities
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `GET` | `/api/health` | Shows that the server is running |
+| `POST` | `/api/auth/register` | Creates a company and its admin |
+| `POST` | `/api/auth/login` | Returns a token, or asks for a code if two-step login is on |
+| `POST` | `/api/auth/verify-2fa` | Finishes a two-step login |
+| `POST` | `/api/auth/forgot-password` | Sends a reset code |
+| `POST` | `/api/auth/reset-password` | Sets a new password with that code |
 
----
+### Any company user
+
+`{role}` is `admin`, `manager` or `employee`.
+
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `GET` | `/api/profile` | Own profile |
+| `PUT` | `/api/profile` | Changes it |
+| `PUT` | `/api/profile/security` | Backup email, phone and two-step login |
+| `PUT` | `/api/profile/password` | Changes the password and signs out other devices |
+| `POST` | `/api/profile/sign-out-others` | Signs out other devices |
+| `GET` | `/api/subscription/status` | Plan, end date and whether it has expired |
+| `GET` | `/api/notifications` | Own notifications |
+| `PUT` | `/api/notifications/read-all` | Marks all as read |
+| `PUT` | `/api/notifications/:id/read` | Marks one as read |
+| `GET` | `/api/{role}/attendance/today` | Today's record |
+| `GET` | `/api/{role}/attendance/history` | Last 7 records |
+| `POST` | `/api/{role}/attendance/check-in` | Checks in |
+| `PUT` | `/api/{role}/attendance/check-out` | Checks out |
+| `DELETE` | `/api/{role}/attendance/today` | Undoes a check-in |
+| `PUT` | `/api/{role}/attendance/undo-check-out` | Undoes a check-out |
+
+### Admin
+
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `GET` | `/api/admin/projects` | All projects |
+| `POST` | `/api/admin/projects` | Creates one, within the plan's limit |
+| `PUT` | `/api/admin/projects/:id` | Changes one |
+| `DELETE` | `/api/admin/projects/:id` | Deletes one |
+| `GET` | `/api/admin/employees` | Everyone in the company |
+| `POST` | `/api/admin/employees` | Adds a person, within the plan's limit |
+| `PATCH` | `/api/admin/employees/:id/status` | Deactivates or reactivates a person |
+| `DELETE` | `/api/admin/employees/:id` | Deletes a person who has no work attached |
+| `GET` | `/api/admin/employees/attendance` | Company attendance. `?period=today`, `7days` or `30days` |
+| `GET` | `/api/admin/teams` | All teams |
+| `POST` | `/api/admin/teams` | Creates one |
+| `DELETE` | `/api/admin/teams/:id` | Deletes one |
+| `POST` | `/api/admin/teams/:id/members` | Adds a member |
+| `DELETE` | `/api/admin/teams/:id/members/:userId` | Removes a member |
+| `GET` | `/api/admin/tasks` | All tasks |
+| `POST` | `/api/admin/tasks` | Creates one |
+| `GET` | `/api/admin/insights` | Numbers for the charts |
+| `GET` | `/api/admin/subscription` | Plan, limits, bills and prices |
+| `PUT` | `/api/admin/subscription` | Chooses a plan. Free starts at once, a paid plan creates a bill |
+
+### Manager
+
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `GET` | `/api/manager/projects` | The team's projects |
+| `GET` | `/api/manager/tasks` | Tasks this manager created |
+| `GET` | `/api/manager/tasks/unassigned` | Tasks that nobody has |
+| `POST` | `/api/manager/tasks` | Creates one |
+| `PUT` | `/api/manager/tasks/:id` | Changes one |
+| `PUT` | `/api/manager/tasks/:id/assign` | Gives it to someone |
+| `DELETE` | `/api/manager/tasks/:id` | Deletes one |
+| `GET` | `/api/manager/team` | The team |
+| `PUT` | `/api/manager/team/rename` | Renames it |
+| `GET` | `/api/manager/team/employee/:id/tasks` | One member's tasks |
+| `GET` | `/api/manager/team/attendance` | Team attendance. Same `period` as above |
+| `GET` | `/api/manager/queries` | Questions from the team |
+| `PUT` | `/api/manager/queries/:id/reply` | Answers one |
+| `GET` | `/api/manager/insights` | Numbers for the charts |
+
+### Employee
+
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `GET` | `/api/employee/tasks` | Own tasks |
+| `GET` | `/api/employee/tasks/:id` | One of them |
+| `PUT` | `/api/employee/tasks/:id/status` | Changes its status |
+| `GET` | `/api/employee/team` | The team |
+| `GET` | `/api/employee/team/colleague/:id/tasks` | A colleague's tasks |
+| `GET` | `/api/employee/queries` | Own questions |
+| `POST` | `/api/employee/queries` | Asks the manager |
+| `GET` | `/api/employee/chat` | Newest 50 team messages |
+| `POST` | `/api/employee/chat` | Sends one |
+| `DELETE` | `/api/employee/chat/:id` | Deletes it for yourself, or for everyone within 15 minutes |
+| `GET` | `/api/employee/chat/:id/info` | Who has read it |
+
+### Platform owner
+
+| Method | Address | What it does |
+|--------|---------|--------------|
+| `POST` | `/api/owner/login` | Returns an owner token |
+| `GET` | `/api/owner/organisations` | All companies |
+| `GET` | `/api/owner/bills` | Bills waiting for payment |
+| `POST` | `/api/owner/bills/:id/paid` | Confirms a payment, which starts the plan |
+
+## Folders
+
+```
+backend/
+  server.js      starts the server and the daily jobs
+  app.js         connects the routes
+  settings.js    reads and checks the settings
+  middleware/    login check, role check, request limits
+  routes/        one file per area of the API
+  services/      rules shared by several routes
+  tests/         API tests
+frontend/        the pages, with shared code in js/ and css/
+database/        tables, sample data, triggers and procedures, migrations
+```
 
 ## Credits
 
@@ -445,12 +245,6 @@ WorkHive started as a two-person project by [PaariKarthikeyan](https://github.co
 - **Database design and feature planning:** both
 - **Security, testing and reliability work (December 2026 onwards):** Rithanya Sivabalakrishnan
 
----
-
 ## License
 
-MIT License — see `LICENSE` for details.
-
----
-
-**Version:** 1.0.0 &nbsp;|&nbsp; **Last Updated:** April 2026
+No license has been chosen yet, so the usual copyright of the two authors applies.

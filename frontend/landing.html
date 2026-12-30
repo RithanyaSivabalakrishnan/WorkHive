@@ -867,15 +867,15 @@ footer {
     <div class="features-header reveal">
       <div class="section-tag">Features</div>
       <h2 class="section-title">Everything your team needs</h2>
-      <p class="section-sub">From project creation to payroll insights — WorkHive handles the full operational stack so you can focus on shipping.</p>
+      <p class="section-sub">Projects, tasks, attendance, team chat and queries in one place, so you can focus on your work.</p>
     </div>
 
     <div class="features-grid">
       <!-- Big card -->
       <div class="feat-card col-8 reveal reveal-left">
         <div class="feat-icon"><i data-lucide="layout-dashboard" width="22" height="22"></i></div>
-        <h3 class="feat-title">Real-time dashboard</h3>
-        <p class="feat-desc">Every user sees a role-tailored dashboard showing exactly what they need — KPIs, pending tasks, active projects, and team metrics update in real time.</p>
+        <h3 class="feat-title">Live dashboard</h3>
+        <p class="feat-desc">Every user sees a role-tailored dashboard showing exactly what they need — KPIs, pending tasks, active projects, and team metrics, counted fresh each time you open it.</p>
         <div class="feat-visual">
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp3)">
             <div style="background:var(--surface-3);border-radius:var(--r-md);padding:var(--sp3)">
@@ -903,31 +903,31 @@ footer {
       <div class="feat-card col-4 reveal reveal-left reveal-delay-1">
         <div class="feat-icon"><i data-lucide="clock" width="22" height="22"></i></div>
         <h3 class="feat-title">Attendance tracking</h3>
-        <p class="feat-desc">Clock in/out, leave requests, and approvals all in one place. Auto-logged with timestamps.</p>
+        <p class="feat-desc">Clock in and out with one click. Managers see their team's days, and admins see the whole company.</p>
       </div>
 
       <div class="feat-card col-4 reveal reveal-delay-2">
         <div class="feat-icon"><i data-lucide="folder-kanban" width="22" height="22"></i></div>
         <h3 class="feat-title">Project management</h3>
-        <p class="feat-desc">Create projects, assign teams, attach files, and track completion rates with live progress.</p>
+        <p class="feat-desc">Create projects, assign teams, set deadlines, and track how much is done.</p>
       </div>
 
       <div class="feat-card col-4 reveal reveal-right reveal-delay-3">
         <div class="feat-icon"><i data-lucide="bar-chart-3" width="22" height="22"></i></div>
-        <h3 class="feat-title">Analytics & reports</h3>
-        <p class="feat-desc">MySQL triggers auto-update KPIs, performance metrics, and monthly reports in real time.</p>
+        <h3 class="feat-title">Analytics</h3>
+        <p class="feat-desc">Charts for task status, team workload, and project progress, separate for admins and managers.</p>
       </div>
 
       <div class="feat-card col-7 reveal reveal-left">
         <div class="feat-icon"><i data-lucide="shield-check" width="22" height="22"></i></div>
         <h3 class="feat-title">JWT + RBAC security</h3>
-        <p class="feat-desc">Every API endpoint is guarded by JWT authentication and role-based access control middleware. Tenant data is fully isolated — one SaaS, many clients, zero data leaks.</p>
+        <p class="feat-desc">Every API endpoint is guarded by JWT authentication and role-based access control middleware. Automated tests check that one company can never open another company's data.</p>
       </div>
 
       <div class="feat-card col-5 reveal reveal-right">
         <div class="feat-icon"><i data-lucide="bell" width="22" height="22"></i></div>
         <h3 class="feat-title">Notifications</h3>
-        <p class="feat-desc">Employees are notified on task assignments, managers on queries. Nothing falls through the cracks.</p>
+        <p class="feat-desc">Employees are told about new tasks, managers about new projects and finished tasks. Nothing falls through the cracks.</p>
       </div>
     </div>
   </div>
@@ -949,8 +949,8 @@ footer {
       <div class="stat-label">Data isolation per tenant</div>
     </div>
     <div class="reveal reveal-delay-3">
-      <div class="stat-num">0<span> leaks</span></div>
-      <div class="stat-label">Cross-tenant exposure</div>
+      <div class="stat-num">200<span>+</span></div>
+      <div class="stat-label">Automated tests</div>
     </div>
   </div>
 </div>
@@ -983,7 +983,7 @@ footer {
       <div class="step-card reveal reveal-delay-4">
         <div class="step-num">04</div>
         <h3 class="step-title">Track & improve</h3>
-        <p class="step-desc">Analytics, attendance reports, and monthly KPIs update automatically via MySQL triggers.</p>
+        <p class="step-desc">See attendance, workload and progress on your dashboard, always up to date.</p>
       </div>
     </div>
   </div>
@@ -1002,12 +1002,12 @@ footer {
       <div class="role-card reveal reveal-delay-1">
         <div class="role-avatar">🛡️</div>
         <h3 class="role-name">Admin</h3>
-        <p class="role-desc">Full control within their tenant — users, teams, projects, attendance, and reports.</p>
+        <p class="role-desc">Full control within their tenant — users, teams, projects, and attendance.</p>
         <ul class="role-perms">
           <li>Manage all users & roles</li>
           <li>Create teams & projects</li>
           <li>View all attendance</li>
-          <li>Approve leave requests</li>
+          <li>Choose the plan and see bills</li>
         </ul>
       </div>
       <div class="role-card reveal reveal-delay-2">
@@ -1017,18 +1017,18 @@ footer {
         <ul class="role-perms">
           <li>Create & assign tasks</li>
           <li>View team attendance</li>
-          <li>Approve team leave</li>
+          <li>See team insights</li>
           <li>Reply to queries</li>
         </ul>
       </div>
       <div class="role-card reveal reveal-delay-3">
         <div class="role-avatar">👤</div>
         <h3 class="role-name">Employee</h3>
-        <p class="role-desc">Sees their own tasks, clocks in/out, requests leave, and raises queries to their manager.</p>
+        <p class="role-desc">Sees their own tasks, clocks in/out, chats with the team, and raises queries to their manager.</p>
         <ul class="role-perms">
           <li>View assigned tasks</li>
           <li>Clock in / Clock out</li>
-          <li>Request leave</li>
+          <li>Chat with the team</li>
           <li>Raise queries</li>
         </ul>
       </div>
@@ -1125,11 +1125,7 @@ footer {
         <ul class="price-features">
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 3 users</li>
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 5 projects</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Basic attendance tracking</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Role-based access (3 roles)</li>
-          <li><span class="feat-check no"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Analytics dashboard</li>
-          <li><span class="feat-check no"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Custom reports</li>
-          <li><span class="feat-check no"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Priority support</li>
+          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Every feature included</li>
         </ul>
         <a href="register.html" class="price-cta price-cta-outline">Get started free</a>
       </div>
@@ -1152,11 +1148,7 @@ footer {
         <ul class="price-features">
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 20 users</li>
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 50 projects</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Full attendance + leave management</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>All roles (Admin, Manager, Employee)</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Analytics dashboard</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Monthly auto-reports</li>
-          <li><span class="feat-check no"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M3 3l6 6M9 3l-6 6" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></span>Dedicated support SLA</li>
+          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Every feature included</li>
         </ul>
         <a href="register.html" class="price-cta price-cta-filled">Start Pro</a>
       </div>
@@ -1173,16 +1165,12 @@ footer {
           <span class="price-period js-period">/ mo</span>
         </div>
         <span class="price-period-note">per month</span>
-        <p class="price-desc">For scaling teams that need more headroom and priority support.</p>
+        <p class="price-desc">For scaling teams that need more headroom.</p>
         <div class="price-divider"></div>
         <ul class="price-features">
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 100 users</li>
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Up to 200 projects</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Full attendance + leave management</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>All roles + custom permissions</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Advanced analytics + exports</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Custom reports</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Priority support</li>
+          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Every feature included</li>
         </ul>
         <a href="register.html" class="price-cta price-cta-outline">Get Ultra</a>
       </div>
@@ -1199,18 +1187,14 @@ footer {
           <span class="price-period js-period">/ mo</span>
         </div>
         <span class="price-period-note">per month</span>
-        <p class="price-desc">For large organisations that need unlimited scale and white-glove onboarding.</p>
+        <p class="price-desc">For large organisations that need no limits.</p>
         <div class="price-divider"></div>
         <ul class="price-features">
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Unlimited users</li>
           <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Unlimited projects</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Full attendance + leave management</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>All roles + custom roles</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Advanced analytics + exports</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Custom reports + API access</li>
-          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Dedicated support SLA + onboarding</li>
+          <li><span class="feat-check yes"><svg width="10" height="10" viewBox="0 0 12 12" fill="none"><path d="M2 6l3 3 5-5" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg></span>Every feature included</li>
         </ul>
-        <a href="register.html" class="price-cta price-cta-outline">Contact sales</a>
+        <a href="register.html" class="price-cta price-cta-outline">Get Enterprise</a>
       </div>
 
     </div><!-- /pricing-grid -->
@@ -1221,7 +1205,7 @@ footer {
       <div class="faq-grid">
         <div class="faq-item">
           <p class="faq-q">Can I switch plans later?</p>
-          <p class="faq-a">Yes. Upgrade or downgrade at any time from subscription settings. Changes take effect from the next billing cycle.</p>
+          <p class="faq-a">Yes, at any time from the Subscription page. A paid plan starts when its bill is paid. Free starts at once.</p>
         </div>
         <div class="faq-item">
           <p class="faq-q">Is my data isolated from other tenants?</p>
@@ -1275,15 +1259,14 @@ footer {
       <ul>
         <li><a href="register.html">Register</a></li>
         <li><a href="login.html">Login</a></li>
-        <li><a href="dashboard.html">Dashboard</a></li>
       </ul>
     </div>
     <div class="footer-col">
       <h4>Developers</h4>
       <ul>
-        <li><a href="#" target="_blank" rel="noopener noreferrer">API Docs</a></li>
-        <li><a href="#" target="_blank" rel="noopener noreferrer">GitHub</a></li>
-        <li><a href="#" target="_blank" rel="noopener noreferrer">README</a></li>
+        <li><a href="https://github.com/RithanyaSivabalakrishnan/WorkHive#api" target="_blank" rel="noopener noreferrer">API Docs</a></li>
+        <li><a href="https://github.com/RithanyaSivabalakrishnan/WorkHive" target="_blank" rel="noopener noreferrer">GitHub</a></li>
+        <li><a href="https://github.com/RithanyaSivabalakrishnan/WorkHive#readme" target="_blank" rel="noopener noreferrer">README</a></li>
       </ul>
     </div>
   </div>
